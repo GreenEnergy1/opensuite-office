@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useEditor, EditorContent } from '@tiptap/react'
+import { Extension, Mark, Node } from '@tiptap/core'
 import type { JSONContent } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
@@ -21,6 +22,42 @@ import {
 const STORAGE_KEY = 'opensuite.writer.document.v1'
 const DEFAULT_TITLE = 'Untitled document'
 
+const FontFamilyMark = Mark.create({
+  name: 'fontFamily',
+  addAttributes() { return { fontFamily: { default: null, parseHTML: element => element.style.fontFamily || null, renderHTML: attrs => attrs.fontFamily ? { style: `font-family: ${attrs.fontFamily}` } : {} } } },
+  parseHTML() { return [{ tag: 'span[style*=font-family]' }] },
+  renderHTML({ HTMLAttributes }) { return ['span', HTMLAttributes, 0] },
+})
+const FontSizeMark = Mark.create({
+  name: 'fontSize',
+  addAttributes() { return { fontSize: { default: null, parseHTML: element => element.style.fontSize || null, renderHTML: attrs => attrs.fontSize ? { style: `font-size: ${attrs.fontSize}` } : {} } } },
+  parseHTML() { return [{ tag: 'span[style*=font-size]' }] },
+  renderHTML({ HTMLAttributes }) { return ['span', HTMLAttributes, 0] },
+})
+const TextColorMark = Mark.create({
+  name: 'textColor',
+  addAttributes() { return { color: { default: null, parseHTML: element => element.style.color || null, renderHTML: attrs => attrs.color ? { style: `color: ${attrs.color}` } : {} } } },
+  parseHTML() { return [{ tag: 'span[style*=color]' }] },
+  renderHTML({ HTMLAttributes }) { return ['span', HTMLAttributes, 0] },
+})
+const ParagraphSpacing = Extension.create({
+  name: 'paragraphSpacing',
+  addGlobalAttributes() {
+    return [{ types: ['paragraph', 'heading'], attributes: {
+      paragraphSpacing: {
+        default: '11pt',
+        parseHTML: element => element.getAttribute('data-paragraph-spacing') || '11pt',
+        renderHTML: attrs => ({ 'data-paragraph-spacing': attrs.paragraphSpacing, style: `margin-bottom: ${attrs.paragraphSpacing}` }),
+      },
+    } }]
+  },
+})
+const PageBreak = Node.create({
+  name: 'pageBreak', group: 'block', atom: true, selectable: true,
+  parseHTML() { return [{ tag: 'div[data-writer-page-break]' }] },
+  renderHTML() { return ['div', { 'data-writer-page-break': 'true', class: 'writer-page-break', contenteditable: 'false' }, ['span', {}, 'Page break']] },
+})
+
 const writerExtensions = [
   StarterKit.configure({ link: false, underline: false }),
   Link.configure({ openOnClick: false }),
@@ -29,6 +66,7 @@ const writerExtensions = [
   Placeholder.configure({ placeholder: 'Start writing your document…' }),
   TextAlign.configure({ types: ['heading', 'paragraph'] }),
   Highlight,
+  FontFamilyMark, FontSizeMark, TextColorMark, ParagraphSpacing, PageBreak,
   TableKit.configure({ table: { resizable: true } }),
 ]
 
@@ -295,6 +333,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
             { label: 'Table (3 × 3)', icon: Table2, action: () => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
             { label: 'Image', icon: ImagePlus, action: () => document.getElementById('writer-image-input')?.click() },
             { label: 'Import Word document', icon: FileUp, action: () => importRef.current?.click() },
+            { label: 'Page break', icon: FileText, action: () => editor.chain().focus().insertContent({ type: 'pageBreak' }).run() },
             { label: 'Link', icon: Link2, action: () => { const href = window.prompt('Enter a link URL'); if (href) editor.chain().focus().setLink({ href }).run() } },
           ] },
           { name: 'Format', items: [
@@ -333,6 +372,17 @@ export default function Writer({ onBack }: { onBack: () => void }) {
           <option value="p">Normal text</option><option value="h1">Heading 1</option><option value="h2">Heading 2</option><option value="h3">Heading 3</option>
         </select>
         <span className="toolbar-divider" />
+        <select className="format-select font-family-select" aria-label="Font family" defaultValue="Arial" onChange={event => editor.chain().focus().setMark('fontFamily', { fontFamily: event.target.value }).run()}>
+          <option value="Arial">Arial</option><option value="Georgia">Georgia</option><option value="Times New Roman">Times New Roman</option><option value="Verdana">Verdana</option><option value="Courier New">Courier New</option><option value="Trebuchet MS">Trebuchet MS</option>
+        </select>
+        <select className="format-select font-size-select" aria-label="Font size" defaultValue="11pt" onChange={event => editor.chain().focus().setMark('fontSize', { fontSize: event.target.value }).run()}>
+          {['8pt','9pt','10pt','11pt','12pt','14pt','16pt','18pt','20pt','24pt','28pt','32pt','36pt','48pt','72pt'].map(size => <option key={size} value={size}>{size}</option>)}
+        </select>
+        <label className="color-control" title="Text colour"><span>A</span><input aria-label="Text colour" type="color" defaultValue="#202124" onChange={event => editor.chain().focus().setMark('textColor', { color: event.target.value }).run()} /></label>
+        <select className="format-select spacing-select" aria-label="Paragraph spacing" defaultValue="11pt" onChange={event => editor.chain().focus().updateAttributes(editor.isActive('heading') ? 'heading' : 'paragraph', { paragraphSpacing: event.target.value }).run()}>
+          <option value="4pt">Tight spacing</option><option value="8pt">Compact spacing</option><option value="11pt">Normal spacing</option><option value="18pt">Relaxed spacing</option><option value="24pt">Wide spacing</option>
+        </select>
+        <span className="toolbar-divider" />
         <ToolButton label="Bold" active={editor.isActive('bold')} onClick={() => run(() => editor.chain().focus().toggleBold().run())}><Bold size={16} /></ToolButton>
         <ToolButton label="Italic" active={editor.isActive('italic')} onClick={() => run(() => editor.chain().focus().toggleItalic().run())}><Italic size={16} /></ToolButton>
         <ToolButton label="Underline" active={editor.isActive('underline')} onClick={() => run(() => editor.chain().focus().toggleUnderline().run())}><Underline size={16} /></ToolButton>
@@ -346,6 +396,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
         <span className="toolbar-divider" />
         <ToolButton label="Bulleted list" active={editor.isActive('bulletList')} onClick={() => run(() => editor.chain().focus().toggleBulletList().run())}><List size={16} /></ToolButton>
         <ToolButton label="Numbered list" active={editor.isActive('orderedList')} onClick={() => run(() => editor.chain().focus().toggleOrderedList().run())}><ListOrdered size={16} /></ToolButton>
+        <ToolButton label="Insert page break" onClick={() => run(() => editor.chain().focus().insertContent({ type: "pageBreak" }).run())}><FileText size={16} /></ToolButton>
         <ToolButton label="Insert table" onClick={() => run(() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run())}><Table2 size={16} /></ToolButton>
         <ToolButton label="Add link" active={editor.isActive('link')} onClick={() => {
           const href = window.prompt('Enter a link URL')
@@ -367,7 +418,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
       </main>
 
       <footer className="writer-statusbar">
-        <span>{wordCount.toLocaleString()} words</span><span className="status-separator">·</span><span>English (US)</span><span className="status-spacer" /><span>{zoom}%</span><span className="status-separator">·</span><span>Page layout</span>
+        <span>{wordCount.toLocaleString()} words</span><span className="status-separator">·</span><span>Page breaks supported</span><span className="status-separator">·</span><span>English (US)</span><span className="status-spacer" /><span>{zoom}%</span><span className="status-separator">·</span><span>Page layout</span>
       </footer>
 
       <input ref={importRef} className="visually-hidden" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={event => handleImport(event.target.files?.[0])} />
