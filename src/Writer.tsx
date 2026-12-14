@@ -501,7 +501,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
   }
 
   const applyTextFormat = () => {
-    const { from, to, empty } = editor.state.selection
+    const { empty } = editor.state.selection
     if (!formatPainter || empty) return
     let chain = editor.chain().focus()
     for (const [name, attrs] of Object.entries(formatPainter)) chain = chain.setMark(name, attrs as Record<string, unknown>)
