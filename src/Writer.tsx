@@ -12,7 +12,7 @@ import Image from '@tiptap/extension-image'
 import Link from '@tiptap/extension-link'
 import UnderlineExtension from '@tiptap/extension-underline'
 import { Button } from '@astryxdesign/core/Button'
-import { Pagination, createPageLayout } from 'tiptap-a4-pagination'
+import { Pagination } from 'tiptap-a4-pagination'
 import 'tiptap-a4-pagination/styles.css'
 import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowLeft, Bold, Check,
@@ -257,7 +257,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
     const syncPageCount = () => setPageCount(editor.storage.pagination.pageCount)
     editor.on('transaction', syncPageCount)
     syncPageCount()
-    return () => editor.off('transaction', syncPageCount)
+    return () => { editor.off('transaction', syncPageCount) }
   }, [editor, pageLayout])
   useEffect(() => {
     try { localStorage.setItem('opensuite.writer.page-settings.v1', JSON.stringify(pageSettings)) } catch { /* Settings remain active for this session. */ }
