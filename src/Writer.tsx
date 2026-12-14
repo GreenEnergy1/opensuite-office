@@ -229,6 +229,8 @@ export default function Writer({ onBack }: { onBack: () => void }) {
   const canvasRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef(title)
   const [openMenu, setOpenMenu] = useState<string | null>(null)
+  const [selectionToolbar, setSelectionToolbar] = useState<{ top: number; left: number } | null>(null)
+  const [formatPainter, setFormatPainter] = useState<Record<string, unknown> | null>(null)
   const [zoom, setZoom] = useState(100)
   const importRef = useRef<HTMLInputElement>(null)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -261,6 +263,21 @@ export default function Writer({ onBack }: { onBack: () => void }) {
   useEffect(() => {
     if (!editor) return
     setWordCount(editor.getText().trim().split(/\s+/).filter(Boolean).length)
+  }, [editor])
+
+  useEffect(() => {
+    if (!editor) return
+    const updateSelectionToolbar = () => {
+      const { from, to, empty } = editor.state.selection
+      if (empty || !editor.isFocused) { setSelectionToolbar(null); return }
+      const start = editor.view.coordsAtPos(from)
+      const end = editor.view.coordsAtPos(to)
+      setSelectionToolbar({ top: Math.max(8, start.top - 48), left: Math.max(8, (start.left + end.left) / 2) })
+    }
+    editor.on('selectionUpdate', updateSelectionToolbar)
+    editor.on('focus', updateSelectionToolbar)
+    editor.on('blur', () => setSelectionToolbar(null))
+    return () => { editor.off('selectionUpdate', updateSelectionToolbar); editor.off('focus', updateSelectionToolbar) }
   }, [editor])
 
   const pageLayout = useMemo(() => makePageLayout(pageSettings), [pageSettings])
@@ -395,6 +412,23 @@ export default function Writer({ onBack }: { onBack: () => void }) {
     else alert('No match found in this document.')
   }
 
+  const copyTextFormat = () => {
+    const { from } = editor.state.selection
+    const marks = editor.state.doc.resolve(from).marks()
+    const copied: Record<string, unknown> = {}
+    for (const mark of marks) copied[mark.type.name] = { ...mark.attrs }
+    setFormatPainter(copied)
+  }
+
+  const applyTextFormat = () => {
+    const { from, to, empty } = editor.state.selection
+    if (!formatPainter || empty) return
+    let chain = editor.chain().focus()
+    for (const [name, attrs] of Object.entries(formatPainter)) chain = chain.setMark(name, attrs as Record<string, unknown>)
+    chain.run()
+    setFormatPainter(null)
+  }
+
   const handleTitle = (value: string) => {
     setTitle(value)
     setSaveState('saving')
@@ -477,6 +511,15 @@ export default function Writer({ onBack }: { onBack: () => void }) {
         <span className="writer-mode-label">{zoom}%</span>
       </div>
 
+      {selectionToolbar && <div className="writer-selection-toolbar" style={{ top: selectionToolbar.top, left: selectionToolbar.left }} onMouseDown={event => event.preventDefault()} role="toolbar" aria-label="Selection formatting">
+        <button title="Bold" onClick={() => editor.chain().focus().toggleBold().run()}><Bold size={14}/></button>
+        <button title="Italic" onClick={() => editor.chain().focus().toggleItalic().run()}><Italic size={14}/></button>
+        <button title="Underline" onClick={() => editor.chain().focus().toggleUnderline().run()}><Underline size={14}/></button>
+        <button title="Highlight" onClick={() => editor.chain().focus().toggleHighlight().run()}><Highlighter size={14}/></button>
+        <span/>
+        <button title={formatPainter ? 'Apply copied formatting to selection' : 'Copy text formatting'} className={formatPainter ? 'is-active' : ''} onClick={formatPainter ? applyTextFormat : copyTextFormat}><Clipboard size={14}/></button>
+      </div>}
+
       <div className="writer-toolbar" role="toolbar" aria-label="Text formatting">
         <ToolButton label="Undo" disabled={!editor.can().undo()} onClick={() => run(() => editor.chain().focus().undo().run())}><Undo2 size={16} /></ToolButton>
         <ToolButton label="Redo" disabled={!editor.can().redo()} onClick={() => run(() => editor.chain().focus().redo().run())}><Redo2 size={16} /></ToolButton>
@@ -513,6 +556,8 @@ export default function Writer({ onBack }: { onBack: () => void }) {
         <span className="toolbar-divider" />
         <ToolButton label="Bulleted list" active={editor.isActive('bulletList')} onClick={() => run(() => editor.chain().focus().toggleBulletList().run())}><List size={16} /></ToolButton>
         <ToolButton label="Numbered list" active={editor.isActive('orderedList')} onClick={() => run(() => editor.chain().focus().toggleOrderedList().run())}><ListOrdered size={16} /></ToolButton>
+        <ToolButton label="Decrease list indent" disabled={!editor.isActive('listItem')} onClick={() => run(() => editor.chain().focus().liftListItem('listItem').run())}><ChevronDown size={16} /></ToolButton>
+        <ToolButton label="Increase list indent" disabled={!editor.isActive('listItem')} onClick={() => run(() => editor.chain().focus().sinkListItem('listItem').run())}><ChevronDown size={16} style={{ transform: 'rotate(-90deg)' }} /></ToolButton>
         <ToolButton label="Insert page break" onClick={() => run(() => editor.chain().focus().insertContent({ type: "pageBreak" }).run())}><FileText size={16} /></ToolButton>
         <ToolButton label="Insert table" onClick={() => run(() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run())}><Table2 size={16} /></ToolButton>
         <ToolButton label="Add link" active={editor.isActive('link')} onClick={() => {
