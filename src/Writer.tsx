@@ -201,9 +201,8 @@ export default function Writer({ onBack }: { onBack: () => void }) {
   const handleImport = async (file?: File) => {
     if (!file || !editor) return
     try {
-      const mammoth = await import('mammoth')
-      const convert = mammoth as unknown as { default?: { convertToHtml: (input: { arrayBuffer: ArrayBuffer }) => Promise<{ value: string }> }; convertToHtml?: (input: { arrayBuffer: ArrayBuffer }) => Promise<{ value: string }> }
-      const converter = convert.default?.convertToHtml ?? convert.convertToHtml
+      const mammothModule = await import('mammoth/mammoth.browser')
+      const converter = mammothModule.default.convertToHtml
       if (!converter) throw new Error('DOCX importer could not be loaded.')
       const result = await converter({ arrayBuffer: await file.arrayBuffer() })
       editor.commands.setContent(result.value)
