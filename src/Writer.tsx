@@ -35,6 +35,15 @@ function readPageSettings(): PageSettings {
   try { return { ...DEFAULT_PAGE_SETTINGS, ...JSON.parse(localStorage.getItem('opensuite.writer.page-settings.v1') || '{}') } }
   catch { return DEFAULT_PAGE_SETTINGS }
 }
+
+function escapeSvgText(value: string) {
+  return value.replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[character]!)
+}
+
+function pageSvgData(svg: string) {
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
+}
+
 function makePageLayout(settings: PageSettings) {
   const widthMm = settings.orientation === 'portrait' ? settings.width : settings.height
   const heightMm = settings.orientation === 'portrait' ? settings.height : settings.width
@@ -251,6 +260,35 @@ export default function Writer({ onBack }: { onBack: () => void }) {
   }, [editor])
 
   const pageLayout = useMemo(() => makePageLayout(pageSettings), [pageSettings])
+
+  const pageArtwork = useMemo(() => {
+    const width = pageLayout.pageWidth
+    const height = pageLayout.pageHeight
+    const pitch = height + pageLayout.gap
+    const layers: string[] = []
+    const sizes: string[] = []
+
+    if (pageSettings.caption.trim()) {
+      const footerY = height - Math.max(12, pageSettings.marginBottom * 96 / 25.4 / 2)
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${pitch}" viewBox="0 0 ${width} ${pitch}"><path d="M ${pageSettings.marginLeft * 96 / 25.4} ${footerY - 13} H ${width - pageSettings.marginRight * 96 / 25.4}" stroke="#d8d8dc" stroke-width="1"/><text x="${width / 2}" y="${footerY + 3}" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" fill="#777">${escapeSvgText(pageSettings.caption)}</text></svg>`
+      layers.push(pageSvgData(svg))
+      sizes.push(`${width}px ${pitch}px`)
+    }
+
+    if (pageSettings.watermark.trim()) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${pitch}" viewBox="0 0 ${width} ${pitch}"><text x="50%" y="${height / 2}" text-anchor="middle" dominant-baseline="middle" transform="rotate(-32 ${width / 2} ${height / 2})" font-family="Arial,sans-serif" font-size="${Math.min(92, width * 0.12)}" font-weight="700" letter-spacing="5" fill="#777" fill-opacity="${pageSettings.watermarkOpacity}">${escapeSvgText(pageSettings.watermark)}</text></svg>`
+      layers.push(pageSvgData(svg))
+      sizes.push(`${width}px ${pitch}px`)
+    }
+
+    if (pageSettings.backgroundImage) {
+      layers.push(`url("${pageSettings.backgroundImage}")`)
+      sizes.push(`100% ${pitch}px`)
+    }
+
+    return { image: layers.length ? layers.join(', ') : undefined, size: sizes.join(', ') }
+  }, [pageLayout, pageSettings.caption, pageSettings.marginBottom, pageSettings.marginLeft, pageSettings.marginRight, pageSettings.watermark, pageSettings.watermarkOpacity, pageSettings.backgroundImage])
+
   useEffect(() => {
     if (!editor) return
     editor.commands.setPageLayout(pageLayout)
@@ -518,11 +556,9 @@ export default function Writer({ onBack }: { onBack: () => void }) {
             <div className="writer-ruler-margins" style={{ left: (pageSettings.marginLeft / (pageSettings.orientation === 'portrait' ? pageSettings.width : pageSettings.height)) * 100 + '%', right: (pageSettings.marginRight / (pageSettings.orientation === 'portrait' ? pageSettings.width : pageSettings.height)) * 100 + '%' }} />
           </div>
           <div className="paper-wrap">
-            <style>{`@page { size: ${pageSettings.orientation === "portrait" ? pageSettings.width : pageSettings.height}mm ${pageSettings.orientation === "portrait" ? pageSettings.height : pageSettings.width}mm; margin: 0; }`}</style>
-            <article className="document-page" style={{ width: pageLayout.pageWidth, minHeight: pageCount * (pageLayout.pageHeight + pageLayout.gap) - pageLayout.gap, padding: `${pageLayout.marginTop}px ${pageSettings.marginRight * 96 / 25.4}px ${pageLayout.marginBottom}px ${pageSettings.marginLeft * 96 / 25.4}px`, backgroundColor: pageSettings.pageColor, backgroundImage: pageSettings.backgroundImage ? `url("${pageSettings.backgroundImage}")` : undefined, backgroundSize: `100% ${pageLayout.pageHeight}px`, backgroundRepeat: 'repeat-y', backgroundPosition: 'top center', transform: "scale(" + (zoom / 100) + ")", transformOrigin: "top center" }}>
-              {pageSettings.watermark && <div className="writer-watermark" style={{ opacity: pageSettings.watermarkOpacity }}>{pageSettings.watermark}</div>}
+            <style>{`@page { size: ${pageSettings.orientation === "portrait" ? pageSettings.width : pageSettings.height}mm ${pageSettings.orientation === "portrait" ? pageSettings.height : pageSettings.width}mm; margin: ${pageSettings.marginTop}mm ${pageSettings.marginRight}mm ${pageSettings.marginBottom}mm ${pageSettings.marginLeft}mm; @bottom-center { content: "${escapeSvgText(pageSettings.caption)}"; font: 9pt Arial, sans-serif; color: #777; } @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 9pt Arial, sans-serif; color: #777; } }`}</style>
+            <article className="document-page" style={{ width: pageLayout.pageWidth, minHeight: pageCount * (pageLayout.pageHeight + pageLayout.gap) - pageLayout.gap, padding: `${pageLayout.marginTop}px ${pageSettings.marginRight * 96 / 25.4}px ${pageLayout.marginBottom}px ${pageSettings.marginLeft * 96 / 25.4}px`, backgroundColor: pageSettings.pageColor, backgroundImage: pageArtwork.image, backgroundSize: pageArtwork.size || undefined, backgroundRepeat: 'repeat-y', backgroundPosition: 'top center', transform: "scale(" + (zoom / 100) + ")", transformOrigin: "top center" }}>
               <EditorContent editor={editor} />
-              {pageSettings.caption && <div className="writer-page-caption">{pageSettings.caption}</div>}
             </article>
           </div>
         </div>
