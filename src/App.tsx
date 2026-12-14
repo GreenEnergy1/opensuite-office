@@ -5,6 +5,7 @@ import {
   Star, UploadCloud
 } from 'lucide-react'
 import Writer from './Writer'
+import { Button } from '@astryxdesign/core/Button'
 
 type AppKind = 'writer' | 'sheets' | 'slides'
 
@@ -93,7 +94,7 @@ function App() {
             <div className="empty-state">
               <div className="empty-illustration"><Folder size={27} strokeWidth={1.4} /><span><Plus size={13} /></span></div>
               <strong>No documents yet</strong><p>Create your first document, spreadsheet or presentation.</p>
-              <button className="secondary-button" onClick={() => launch('writer')}><Plus size={15} /> Create a document</button>
+              <Button className="apple-action-button" label="Create a document" variant="secondary" size="md" icon={<Plus size={15} />} onClick={() => launch('writer')} />
             </div>
           </section>
           <section className="quick-tip"><div className="tip-icon"><UploadCloud size={17} /></div><div><strong>Start with a blank page</strong><p>Writer is ready for your first document. Work is saved locally in this browser.</p></div><span className="tip-tag">WRITER READY</span></section>
