@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { useEditor, EditorContent } from '@tiptap/react'
 import type { JSONContent } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
@@ -11,8 +12,8 @@ import Link from '@tiptap/extension-link'
 import UnderlineExtension from '@tiptap/extension-underline'
 import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowLeft, Bold, Check,
-  ChevronDown, Code, Download, FileDown, FileUp, Highlighter, ImagePlus,
-  Italic, Link2, List, ListOrdered, Minus, MoreHorizontal, Printer,
+  ChevronDown, Code, Download, FileUp, Highlighter, ImagePlus,
+  Italic, Link2, List, ListOrdered, MoreHorizontal, Printer,
   Redo2, Save, Strikethrough, Table2, Underline, Undo2
 } from 'lucide-react'
 
@@ -95,7 +96,7 @@ async function exportDocx(content: JSONContent, title: string) {
       : block.style === 'heading3' ? HeadingLevel.HEADING_3 : undefined
     return new Paragraph({
       heading,
-      bullet: block.style === 'list' ? { indent: 720 } : undefined,
+      bullet: block.style === 'list' ? { level: 0 } : undefined,
       spacing: { after: heading ? 180 : 120, line: 300 },
       children: [new TextRun({ text: block.text })],
     })
@@ -110,7 +111,7 @@ function safeFilename(value: string) {
 }
 
 function ToolButton({ label, active, disabled, onClick, children }: {
-  label: string; active?: boolean; disabled?: boolean; onClick: () => void; children: React.ReactNode
+  label: string; active?: boolean; disabled?: boolean; onClick: () => void; children: ReactNode
 }) {
   return <button className={`tool-button ${active ? 'is-active' : ''}`} type="button" title={label} aria-label={label} aria-pressed={active} disabled={disabled} onClick={onClick}>{children}</button>
 }
