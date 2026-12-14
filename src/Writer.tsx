@@ -163,7 +163,13 @@ const WriterImage = Image.extend({
     ]
   },
   renderHTML({ HTMLAttributes }) {
-    const { width = '100%', alignment = 'center', caption = '', ...imageAttributes } = HTMLAttributes
+    const imageAttributes = { ...HTMLAttributes }
+    const width = String(imageAttributes['data-image-width'] || '100%')
+    const alignment = String(imageAttributes['data-alignment'] || 'center')
+    const caption = String(imageAttributes['data-caption'] || '')
+    delete imageAttributes['data-image-width']
+    delete imageAttributes['data-alignment']
+    delete imageAttributes['data-caption']
     const float = alignment === 'left' || alignment === 'right' ? alignment : 'none'
     const margin = alignment === 'center' ? '12px auto' : alignment === 'right' ? '8px 0 8px 12px' : '8px 12px 8px 0'
     return [
@@ -875,8 +881,8 @@ export default function Writer({ onBack }: { onBack: () => void }) {
         <ToolButton label="Split cell" disabled={!editor.isActive('table')} onClick={() => run(() => editor.chain().focus().splitCell().run())}><Table2 size={15}/></ToolButton>
         <ToolButton label="Toggle header row" disabled={!editor.isActive('table')} onClick={() => run(() => editor.chain().focus().toggleHeaderRow().run())}><Table2 size={15}/></ToolButton>
         <span className="toolbar-divider" />
-        <select className="format-select" aria-label="Selected image width" disabled={!editor.isActive('image')} defaultValue="100%" onChange={event => setSelectedImageLayout({ width: event.target.value })}><option value="25%">Image 25%</option><option value="50%">Image 50%</option><option value="75%">Image 75%</option><option value="100%">Image 100%</option></select>
-        <select className="format-select" aria-label="Image alignment" disabled={!editor.isActive('image')} defaultValue="center" onChange={event => setSelectedImageLayout({ alignment: event.target.value })}><option value="left">Float left</option><option value="center">Center</option><option value="right">Float right</option></select>
+        <select className="format-select" aria-label="Selected image width" disabled={!editor.isActive('image')} value={editor.getAttributes('image').width || '100%'} onChange={event => setSelectedImageLayout({ width: event.target.value })}><option value="25%">Image 25%</option><option value="50%">Image 50%</option><option value="75%">Image 75%</option><option value="100%">Image 100%</option></select>
+        <select className="format-select" aria-label="Image alignment" disabled={!editor.isActive('image')} value={editor.getAttributes('image').alignment || 'center'} onChange={event => setSelectedImageLayout({ alignment: event.target.value })}><option value="left">Float left</option><option value="center">Center</option><option value="right">Float right</option></select>
         <ToolButton label="Add image caption" disabled={!editor.isActive('image')} onClick={addImageCaption}><FileText size={15}/></ToolButton>
         <ToolButton label="Add link" active={editor.isActive('link')} onClick={() => {
           const href = window.prompt('Enter a link URL')
