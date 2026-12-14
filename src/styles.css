@@ -90,3 +90,22 @@ button{cursor:pointer}
 .document-page{box-shadow:0 1px 3px rgba(60,64,67,.18),0 1px 2px rgba(60,64,67,.1);border:0}
 .writer-topbar{border-bottom:0}
 @media(max-width:760px){.writer-outline{display:none}.writer-top-actions .writer-quiet-button span{display:none}.writer-menu-row{overflow:visible}.writer-dropdown{min-width:190px}.writer-toolbar{margin:5px 6px 0}}
+
+/* Page layout, page breaks and typography controls */
+.writer-prose{font-family:Arial,Helvetica,sans-serif;font-size:11pt}
+.writer-prose [data-writer-page-break]{position:relative;display:flex;align-items:center;justify-content:center;height:42px;margin:28px -96px;border-top:1px dashed #9aa8bd;border-bottom:1px dashed #9aa8bd;background:#f3f5f8;color:#77849a;font:10px 'DM Sans',sans-serif;letter-spacing:.4px;break-before:page;page-break-before:always;user-select:none}
+.writer-prose [data-writer-page-break] span{padding:4px 10px;background:#fff;border:1px solid #e1e6ee;border-radius:20px}
+.color-control{height:29px;min-width:35px;display:flex;align-items:center;justify-content:center;gap:3px;padding:0 5px;border:1px solid #e7e9ed;border-radius:5px;color:#586477;font-size:13px;font-weight:700}
+.color-control input{width:17px;height:19px;padding:0;border:0;background:transparent;cursor:pointer}
+.font-family-select{min-width:125px}.font-size-select{min-width:70px}.spacing-select{min-width:105px}
+.writer-prose p,.writer-prose h1,.writer-prose h2,.writer-prose h3{margin-bottom:var(--paragraph-spacing,11pt)}
+.writer-prose [data-paragraph-spacing="4pt"]{margin-bottom:4pt}
+.writer-prose [data-paragraph-spacing="8pt"]{margin-bottom:8pt}
+.writer-prose [data-paragraph-spacing="11pt"]{margin-bottom:11pt}
+.writer-prose [data-paragraph-spacing="18pt"]{margin-bottom:18pt}
+.writer-prose [data-paragraph-spacing="24pt"]{margin-bottom:24pt}
+@media print{
+ .writer-prose [data-writer-page-break]{height:0;margin:0;border:0;background:transparent;break-before:page;page-break-before:always}
+ .writer-prose [data-writer-page-break] span{display:none}
+}
+@media(max-width:760px){.font-family-select{min-width:105px}.spacing-select{min-width:90px}}
