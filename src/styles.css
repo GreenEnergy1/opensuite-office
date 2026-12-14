@@ -168,3 +168,10 @@ button{cursor:pointer}
   .page-break-spacer + *{break-before:page!important;page-break-before:always!important}
   .page-break-gap{display:none!important}
 }
+
+
+/* Selection formatting popover */
+.writer-selection-toolbar{position:fixed;z-index:30;transform:translateX(-50%);display:flex;align-items:center;gap:3px;padding:5px;background:rgba(255,255,255,.97);border:1px solid #e4e6eb;border-radius:10px;box-shadow:0 8px 28px rgba(25,35,50,.16);backdrop-filter:blur(12px)}
+.writer-selection-toolbar button{width:29px;height:28px;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:#465267;cursor:pointer}
+.writer-selection-toolbar button:hover,.writer-selection-toolbar button.is-active{background:#edf2fa;color:#1769d2}
+.writer-selection-toolbar>span{width:1px;height:19px;background:#e6e8ed;margin:0 3px}
