@@ -175,3 +175,6 @@ button{cursor:pointer}
 .writer-selection-toolbar button{width:29px;height:28px;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:#465267;cursor:pointer}
 .writer-selection-toolbar button:hover,.writer-selection-toolbar button.is-active{background:#edf2fa;color:#1769d2}
 .writer-selection-toolbar>span{width:1px;height:19px;background:#e6e8ed;margin:0 3px}
+
+.writer-bookmark-anchor{display:inline-block;margin:0 3px;padding:2px 6px;border-radius:5px;background:#fff4d8;color:#946b12;font:10px 'DM Sans',sans-serif;vertical-align:middle;white-space:nowrap}
+.writer-find-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
