@@ -6,14 +6,14 @@ import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
 import TextAlign from '@tiptap/extension-text-align'
 import Highlight from '@tiptap/extension-highlight'
-import TableKit from '@tiptap/extension-table'
+import { TableKit } from '@tiptap/extension-table'
 import Image from '@tiptap/extension-image'
 import Link from '@tiptap/extension-link'
 import UnderlineExtension from '@tiptap/extension-underline'
 import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowLeft, Bold, Check,
   ChevronDown, Code, Download, FileUp, Highlighter, ImagePlus,
-  Italic, Link2, List, ListOrdered, MoreHorizontal, Printer,
+  Italic, Link2, List, ListOrdered, MoreHorizontal, Printer, FileText,
   Redo2, Save, Strikethrough, Table2, Underline, Undo2
 } from 'lucide-react'
 
