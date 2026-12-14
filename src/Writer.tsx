@@ -89,6 +89,24 @@ const ParagraphSpacing = Extension.create({
     } }]
   },
 })
+const ListStyleAttributes = Extension.create({
+  name: 'writerListStyle',
+  addGlobalAttributes() {
+    return [{
+      types: ['bulletList', 'orderedList'],
+      attributes: {
+        listStyleType: {
+          default: null,
+          parseHTML: element => element.getAttribute('data-list-style') || null,
+          renderHTML: attrs => attrs.listStyleType
+            ? { 'data-list-style': attrs.listStyleType, style: `list-style-type: ${attrs.listStyleType}` }
+            : {},
+        },
+      },
+    }]
+  },
+})
+
 const PageBreak = Node.create({
   name: 'pageBreak', group: 'block', atom: true, selectable: true,
   parseHTML() { return [{ tag: 'div[data-writer-page-break]' }] },
@@ -121,7 +139,7 @@ const writerExtensions = [
   Placeholder.configure({ placeholder: 'Start writing your document…' }),
   TextAlign.configure({ types: ['heading', 'paragraph'] }),
   Highlight,
-  FontFamilyMark, FontSizeMark, TextColorMark, ParagraphSpacing, PageBreak, BookmarkNode,
+  FontFamilyMark, FontSizeMark, TextColorMark, ParagraphSpacing, ListStyleAttributes, PageBreak, BookmarkNode,
   TableKit.configure({ table: { resizable: true } }),
   Pagination.configure({ pageSelector: '.document-page' }),
 ]
@@ -509,6 +527,53 @@ export default function Writer({ onBack }: { onBack: () => void }) {
     setFormatPainter(null)
   }
 
+  useEffect(() => {
+    if (!editor) return
+    const handleWriterShortcuts = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null
+      if (target?.closest('input, textarea, select')) return
+      const mod = event.ctrlKey || event.metaKey
+      if (!mod) return
+      const key = event.key.toLowerCase()
+
+      if (key === 'f' && !event.shiftKey && !event.altKey) {
+        event.preventDefault()
+        setShowNavigation(true)
+        setNavigationTab('find')
+      } else if (key === 'h' && !event.shiftKey && !event.altKey) {
+        event.preventDefault()
+        setShowNavigation(true)
+        setNavigationTab('find')
+      } else if (event.shiftKey && key === '7') {
+        event.preventDefault()
+        editor.chain().focus().toggleOrderedList().run()
+      } else if (event.shiftKey && key === '8') {
+        event.preventDefault()
+        editor.chain().focus().toggleBulletList().run()
+      } else if (event.altKey && !event.shiftKey && key === 'c') {
+        event.preventDefault()
+        copyTextFormat()
+      } else if (event.altKey && !event.shiftKey && key === 'v') {
+        event.preventDefault()
+        applyTextFormat()
+      } else if (event.shiftKey && key === 'l') {
+        event.preventDefault()
+        editor.chain().focus().setTextAlign('left').run()
+      } else if (event.shiftKey && key === 'e') {
+        event.preventDefault()
+        editor.chain().focus().setTextAlign('center').run()
+      } else if (event.shiftKey && key === 'r') {
+        event.preventDefault()
+        editor.chain().focus().setTextAlign('right').run()
+      } else if (event.shiftKey && key === 'j') {
+        event.preventDefault()
+        editor.chain().focus().setTextAlign('justify').run()
+      }
+    }
+    window.addEventListener('keydown', handleWriterShortcuts)
+    return () => window.removeEventListener('keydown', handleWriterShortcuts)
+  }, [editor, formatPainter])
+
   const insertTemplate = () => {
     const choice = window.prompt('Choose a template:\n1. Letter\n2. Report\n3. Essay\n4. CV / Résumé\n5. Meeting notes', '1')
     if (!choice) return
@@ -726,6 +791,23 @@ export default function Writer({ onBack }: { onBack: () => void }) {
         <span className="toolbar-divider" />
         <ToolButton label="Bulleted list" active={editor.isActive('bulletList')} onClick={() => run(() => editor.chain().focus().toggleBulletList().run())}><List size={16} /></ToolButton>
         <ToolButton label="Numbered list" active={editor.isActive('orderedList')} onClick={() => run(() => editor.chain().focus().toggleOrderedList().run())}><ListOrdered size={16} /></ToolButton>
+        <select
+          className="format-select spacing-select"
+          aria-label="List marker style"
+          title="List marker style"
+          disabled={!editor.isActive('bulletList') && !editor.isActive('orderedList')}
+          value={editor.isActive('bulletList')
+            ? (editor.getAttributes('bulletList').listStyleType || 'disc')
+            : (editor.getAttributes('orderedList').listStyleType || 'decimal')}
+          onChange={event => {
+            const listType = editor.isActive('bulletList') ? 'bulletList' : 'orderedList'
+            editor.chain().focus().updateAttributes(listType, { listStyleType: event.target.value }).run()
+          }}
+        >
+          <option value="disc">• Bullets</option><option value="circle">○ Bullets</option><option value="square">▪ Bullets</option>
+          <option value="decimal">1, 2, 3</option><option value="lower-alpha">a, b, c</option><option value="upper-alpha">A, B, C</option>
+          <option value="lower-roman">i, ii, iii</option><option value="upper-roman">I, II, III</option>
+        </select>
         <ToolButton label="Decrease list indent" disabled={!editor.isActive('listItem')} onClick={() => run(() => editor.chain().focus().liftListItem('listItem').run())}><ChevronDown size={16} /></ToolButton>
         <ToolButton label="Increase list indent" disabled={!editor.isActive('listItem')} onClick={() => run(() => editor.chain().focus().sinkListItem('listItem').run())}><ChevronDown size={16} style={{ transform: 'rotate(-90deg)' }} /></ToolButton>
         <ToolButton label="Insert page break" onClick={() => run(() => editor.chain().focus().insertContent({ type: "pageBreak" }).run())}><FileText size={16} /></ToolButton>
