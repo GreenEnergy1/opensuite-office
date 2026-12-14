@@ -12,6 +12,8 @@ import Image from '@tiptap/extension-image'
 import Link from '@tiptap/extension-link'
 import UnderlineExtension from '@tiptap/extension-underline'
 import { Button } from '@astryxdesign/core/Button'
+import { Pagination, createPageLayout } from 'tiptap-a4-pagination'
+import 'tiptap-a4-pagination/styles.css'
 import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowLeft, Bold, Check,
   ChevronDown, Code, Download, FileUp, Highlighter, ImagePlus, Italic, Link2,
@@ -22,6 +24,7 @@ import {
 
 const STORAGE_KEY = 'opensuite.writer.document.v1'
 const DEFAULT_TITLE = 'Untitled document'
+const pageLayout = createPageLayout({ size: 'Letter', marginTop: 25.4, marginBottom: 25.4, gap: 24 })
 
 const FontFamilyMark = Mark.create({
   name: 'fontFamily',
@@ -69,6 +72,7 @@ const writerExtensions = [
   Highlight,
   FontFamilyMark, FontSizeMark, TextColorMark, ParagraphSpacing, PageBreak,
   TableKit.configure({ table: { resizable: true } }),
+  Pagination.configure({ pageSelector: '.document-page' }),
 ]
 
 type StoredDocument = { title: string; content: JSONContent; updatedAt: number }
@@ -183,6 +187,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
   const [title, setTitle] = useState(initial.title)
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'unsaved'>('saved')
   const [wordCount, setWordCount] = useState(0)
+  const [pageCount, setPageCount] = useState(1)
   const titleRef = useRef(title)
   const [openMenu, setOpenMenu] = useState<string | null>(null)
   const [zoom, setZoom] = useState(100)
@@ -218,6 +223,15 @@ export default function Writer({ onBack }: { onBack: () => void }) {
   useEffect(() => {
     if (!editor) return
     setWordCount(editor.getText().trim().split(/\s+/).filter(Boolean).length)
+  }, [editor])
+
+  useEffect(() => {
+    if (!editor) return
+    editor.commands.setPageLayout(pageLayout)
+    const syncPageCount = () => setPageCount(editor.storage.pagination.pageCount)
+    editor.on('transaction', syncPageCount)
+    syncPageCount()
+    return () => editor.off('transaction', syncPageCount)
   }, [editor])
 
   useEffect(() => { titleRef.current = title }, [title])
@@ -412,14 +426,14 @@ export default function Writer({ onBack }: { onBack: () => void }) {
         {showPageOutline && <aside className="writer-outline"><strong>Document outline</strong><p>Headings in your document will appear here.</p></aside>}
         <div className="writer-ruler"><span>1 in</span><span>2 in</span><span>3 in</span><span>4 in</span><span>5 in</span><span>6 in</span></div>
         <div className="paper-wrap">
-          <article className="document-page" style={{ transform: "scale(" + (zoom / 100) + ")", transformOrigin: "top center" }}>
+          <article className="document-page" style={{ width: pageLayout.pageWidth, minHeight: pageCount * (pageLayout.pageHeight + pageLayout.gap) - pageLayout.gap, transform: "scale(" + (zoom / 100) + ")", transformOrigin: "top center" }}>
             <EditorContent editor={editor} />
           </article>
         </div>
       </main>
 
       <footer className="writer-statusbar">
-        <span>{wordCount.toLocaleString()} words</span><span className="status-separator">·</span><span>Page breaks supported</span><span className="status-separator">·</span><span>English (US)</span><span className="status-spacer" /><span>{zoom}%</span><span className="status-separator">·</span><span>Page layout</span>
+        <span>{wordCount.toLocaleString()} words</span><span className="status-separator">·</span><span>{pageCount} {pageCount === 1 ? 'page' : 'pages'}</span><span className="status-separator">·</span><span>English (US)</span><span className="status-spacer" /><span>{zoom}%</span><span className="status-separator">·</span><span>Page layout</span>
       </footer>
 
       <input ref={importRef} className="visually-hidden" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={event => handleImport(event.target.files?.[0])} />
