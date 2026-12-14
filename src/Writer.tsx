@@ -20,6 +20,17 @@ import {
 const STORAGE_KEY = 'opensuite.writer.document.v1'
 const DEFAULT_TITLE = 'Untitled document'
 
+const writerExtensions = [
+  StarterKit.configure({ link: false, underline: false }),
+  Link.configure({ openOnClick: false }),
+  UnderlineExtension,
+  Image.configure({ allowBase64: true }),
+  Placeholder.configure({ placeholder: 'Start writing your document…' }),
+  TextAlign.configure({ types: ['heading', 'paragraph'] }),
+  Highlight,
+  TableKit.configure({ table: { resizable: true } }),
+]
+
 type StoredDocument = { title: string; content: JSONContent; updatedAt: number }
 
 const starterContent: JSONContent = {
@@ -138,16 +149,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const editor = useEditor({
-    extensions: [
-      StarterKit.configure({ link: false, underline: false }),
-      Link.configure({ openOnClick: false }),
-      UnderlineExtension,
-      Image.configure({ allowBase64: true }),
-      Placeholder.configure({ placeholder: 'Start writing your document…' }),
-      TextAlign.configure({ types: ['heading', 'paragraph'] }),
-      Highlight,
-      TableKit.configure({ table: { resizable: true } }),
-    ],
+    extensions: writerExtensions,
     content: initial.content,
     editorProps: {
       attributes: {
