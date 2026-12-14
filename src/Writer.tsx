@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useEditor, EditorContent } from '@tiptap/react'
-import { Extension, Mark, Node } from '@tiptap/core'
+import { Extension, Mark, Node, mergeAttributes } from '@tiptap/core'
 import type { JSONContent } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
@@ -102,11 +102,22 @@ const BookmarkNode = Node.create({
   renderHTML({ HTMLAttributes }) { return ['span', { ...HTMLAttributes, 'data-writer-bookmark': 'true', class: 'writer-bookmark-anchor', contenteditable: 'false' }, `◆ ${HTMLAttributes.label || 'Bookmark'}`] },
 })
 
+const WriterImage = Image.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      width: { default: '100%', parseHTML: element => element.getAttribute('width') || element.style.width || '100%', renderHTML: attrs => ({ width: attrs.width, style: `width: ${attrs.width}; max-width: 100%; height: auto; display: ${attrs.alignment === 'center' ? 'block' : 'inline-block'}; float: ${attrs.alignment === 'left' || attrs.alignment === 'right' ? attrs.alignment : 'none'}; margin: ${attrs.alignment === 'center' ? '12px auto' : '8px'}` }) },
+      alignment: { default: 'center', parseHTML: element => element.getAttribute('data-alignment') || 'center', renderHTML: attrs => ({ 'data-alignment': attrs.alignment }) },
+    }
+  },
+  renderHTML({ HTMLAttributes }) { return ['img', mergeAttributes(this.options.HTMLAttributes, HTMLAttributes)] },
+})
+
 const writerExtensions = [
   StarterKit.configure({ link: false, underline: false }),
   Link.configure({ openOnClick: false }),
   UnderlineExtension,
-  Image.configure({ allowBase64: true }),
+  WriterImage.configure({ allowBase64: true }),
   Placeholder.configure({ placeholder: 'Start writing your document…' }),
   TextAlign.configure({ types: ['heading', 'paragraph'] }),
   Highlight,
@@ -230,7 +241,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
   const [pageCount, setPageCount] = useState(1)
   const [pageSettings, setPageSettings] = useState<PageSettings>(readPageSettings)
   const [showNavigation, setShowNavigation] = useState(false)
-  const [navigationTab, setNavigationTab] = useState<'outline' | 'pages' | 'find'>('outline')
+  const [navigationTab, setNavigationTab] = useState<'outline' | 'bookmarks' | 'pages' | 'find'>('outline')
   const [findQuery, setFindQuery] = useState('')
   const [replaceQuery, setReplaceQuery] = useState('')
   const pageImageRef = useRef<HTMLInputElement>(null)
@@ -377,6 +388,18 @@ export default function Writer({ onBack }: { onBack: () => void }) {
       if (typeof reader.result === 'string') editor.chain().focus().setImage({ src: reader.result, alt: file.name }).run()
     }
     reader.readAsDataURL(file)
+  }
+
+  const setSelectedImageLayout = (patch: { width?: string; alignment?: string }) => {
+    if (editor.isActive('image')) editor.chain().focus().updateAttributes('image', patch).run()
+  }
+
+  const addImageCaption = () => {
+    if (!editor.isActive('image')) { alert('Select an image first.'); return }
+    const caption = window.prompt('Image caption')
+    if (!caption?.trim()) return
+    const position = editor.state.selection.to
+    editor.chain().focus().insertContentAt(position, { type: 'paragraph', content: [{ type: 'text', text: caption.trim(), marks: [{ type: 'italic' }] }] }).run()
   }
 
   const saveNow = () => {
@@ -535,6 +558,9 @@ export default function Writer({ onBack }: { onBack: () => void }) {
           { name: 'Insert', items: [
             { label: 'Add bookmark', icon: Plus, action: addBookmark },
             { label: 'Table (3 × 3)', icon: Table2, action: () => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
+            { label: 'Add row below', icon: Plus, action: () => editor.chain().focus().addRowAfter().run() },
+            { label: 'Add column right', icon: Plus, action: () => editor.chain().focus().addColumnAfter().run() },
+            { label: 'Delete table', icon: Table2, action: () => editor.chain().focus().deleteTable().run() },
             { label: 'Image', icon: ImagePlus, action: () => document.getElementById('writer-image-input')?.click() },
             { label: 'Import Word document', icon: FileUp, action: () => importRef.current?.click() },
             { label: 'Page break', icon: FileText, action: () => editor.chain().focus().insertContent({ type: 'pageBreak' }).run() },
@@ -618,6 +644,13 @@ export default function Writer({ onBack }: { onBack: () => void }) {
         <ToolButton label="Increase list indent" disabled={!editor.isActive('listItem')} onClick={() => run(() => editor.chain().focus().sinkListItem('listItem').run())}><ChevronDown size={16} style={{ transform: 'rotate(-90deg)' }} /></ToolButton>
         <ToolButton label="Insert page break" onClick={() => run(() => editor.chain().focus().insertContent({ type: "pageBreak" }).run())}><FileText size={16} /></ToolButton>
         <ToolButton label="Insert table" onClick={() => run(() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run())}><Table2 size={16} /></ToolButton>
+        <ToolButton label="Add table row" disabled={!editor.isActive('table')} onClick={() => run(() => editor.chain().focus().addRowAfter().run())}><Plus size={15}/></ToolButton>
+        <ToolButton label="Add table column" disabled={!editor.isActive('table')} onClick={() => run(() => editor.chain().focus().addColumnAfter().run())}><Plus size={15} /></ToolButton>
+        <ToolButton label="Delete table" disabled={!editor.isActive('table')} onClick={() => run(() => editor.chain().focus().deleteTable().run())}><Table2 size={15}/></ToolButton>
+        <span className="toolbar-divider" />
+        <select className="format-select" aria-label="Selected image width" disabled={!editor.isActive('image')} defaultValue="100%" onChange={event => setSelectedImageLayout({ width: event.target.value })}><option value="25%">Image 25%</option><option value="50%">Image 50%</option><option value="75%">Image 75%</option><option value="100%">Image 100%</option></select>
+        <select className="format-select" aria-label="Image alignment" disabled={!editor.isActive('image')} defaultValue="center" onChange={event => setSelectedImageLayout({ alignment: event.target.value })}><option value="left">Float left</option><option value="center">Center</option><option value="right">Float right</option></select>
+        <ToolButton label="Add image caption" disabled={!editor.isActive('image')} onClick={addImageCaption}><FileText size={15}/></ToolButton>
         <ToolButton label="Add link" active={editor.isActive('link')} onClick={() => {
           const href = window.prompt('Enter a link URL')
           if (href) editor.chain().focus().setLink({ href }).run()
