@@ -213,6 +213,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
   const [navigationTab, setNavigationTab] = useState<'outline' | 'pages' | 'find'>('outline')
   const [findQuery, setFindQuery] = useState('')
   const pageImageRef = useRef<HTMLInputElement>(null)
+  const canvasRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef(title)
   const [openMenu, setOpenMenu] = useState<string | null>(null)
   const [zoom, setZoom] = useState(100)
@@ -497,6 +498,8 @@ export default function Writer({ onBack }: { onBack: () => void }) {
             <label>Paper size<select value={pageSettings.size} onChange={e => updatePageSettings({ size: e.target.value as PaperSize })}>{Object.keys(PAGE_DIMENSIONS).map(size => <option key={size}>{size}</option>)}<option value="Custom">Custom</option></select></label>
             {pageSettings.size === 'Custom' && <div className="writer-setting-grid"><label>Width (mm)<input type="number" min="50" max="1000" value={pageSettings.width} onChange={e => updatePageSettings({ width: Number(e.target.value) || 50 })}/></label><label>Height (mm)<input type="number" min="50" max="1000" value={pageSettings.height} onChange={e => updatePageSettings({ height: Number(e.target.value) || 50 })}/></label></div>}
             <label>Orientation<select value={pageSettings.orientation} onChange={e => updatePageSettings({ orientation: e.target.value as PageSettings['orientation'] })}><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
+            <strong className="writer-setting-heading">Pages</strong>
+            <div className="writer-page-thumbnails">{Array.from({length:pageCount},(_,index)=><button key={index} onClick={()=>canvasRef.current?.scrollTo({top:index*(pageLayout.pageHeight+pageLayout.gap)*zoom/100,behavior:'smooth'})}><span className="writer-page-thumb"/><small>Page {index+1}</small></button>)}</div>
             <strong className="writer-setting-heading">Margins (mm)</strong>
             <div className="writer-setting-grid">{(['marginTop','marginRight','marginBottom','marginLeft'] as const).map(key => <label key={key}>{({marginTop:'Top',marginRight:'Right',marginBottom:'Bottom',marginLeft:'Left'})[key]}<input type="number" min="0" max="100" step="0.5" value={pageSettings[key]} onChange={e => updatePageSettings({ [key]: Math.max(0, Number(e.target.value) || 0) })}/></label>)}</div>
             <div className="writer-margin-presets"><button onClick={() => updatePageSettings({marginTop:25.4,marginRight:25.4,marginBottom:25.4,marginLeft:25.4})}>Normal</button><button onClick={() => updatePageSettings({marginTop:12.7,marginRight:12.7,marginBottom:12.7,marginLeft:12.7})}>Narrow</button><button onClick={() => updatePageSettings({marginTop:25.4,marginRight:50.8,marginBottom:25.4,marginLeft:50.8})}>Wide</button></div>
@@ -510,13 +513,14 @@ export default function Writer({ onBack }: { onBack: () => void }) {
           </div>}
           {navigationTab === 'find' && <div className="writer-nav-content"><label className="writer-find-label">Find in document<input value={findQuery} onChange={e => setFindQuery(e.target.value)} onKeyDown={e => { if(e.key === 'Enter') findInDocument() }} placeholder="Search text…"/></label><button className="writer-setting-button" onClick={findInDocument}>Find next</button></div>}
         </aside>}
-        <div className="writer-canvas">
+        <div className="writer-canvas" ref={canvasRef}>
           <div className="writer-ruler" style={{ width: pageLayout.pageWidth, maxWidth: '100%' }}>
             <div className="writer-ruler-scale"><span>0</span>{Array.from({length: Math.max(2, Math.floor((pageLayout.pageWidth / 96) / 1))}, (_, i) => <span key={i}>{i + 1}″</span>)}</div>
             <div className="writer-ruler-margins" style={{ left: (pageSettings.marginLeft / (pageSettings.orientation === 'portrait' ? pageSettings.width : pageSettings.height)) * 100 + '%', right: (pageSettings.marginRight / (pageSettings.orientation === 'portrait' ? pageSettings.width : pageSettings.height)) * 100 + '%' }} />
           </div>
           <div className="paper-wrap">
-            <article className="document-page" style={{ width: pageLayout.pageWidth, minHeight: pageCount * (pageLayout.pageHeight + pageLayout.gap) - pageLayout.gap, padding: `${pageLayout.marginTop}px ${pageSettings.marginRight * 96 / 25.4}px ${pageLayout.marginBottom}px ${pageSettings.marginLeft * 96 / 25.4}px`, backgroundColor: pageSettings.pageColor, backgroundImage: pageSettings.backgroundImage ? `url("${pageSettings.backgroundImage}")` : undefined, backgroundSize: 'cover', backgroundPosition: 'center', transform: "scale(" + (zoom / 100) + ")", transformOrigin: "top center" }}>
+            <style>{`@page { size: ${pageSettings.orientation === "portrait" ? pageSettings.width : pageSettings.height}mm ${pageSettings.orientation === "portrait" ? pageSettings.height : pageSettings.width}mm; margin: 0; }`}</style>
+            <article className="document-page" style={{ width: pageLayout.pageWidth, minHeight: pageCount * (pageLayout.pageHeight + pageLayout.gap) - pageLayout.gap, padding: `${pageLayout.marginTop}px ${pageSettings.marginRight * 96 / 25.4}px ${pageLayout.marginBottom}px ${pageSettings.marginLeft * 96 / 25.4}px`, backgroundColor: pageSettings.pageColor, backgroundImage: pageSettings.backgroundImage ? `url("${pageSettings.backgroundImage}")` : undefined, backgroundSize: `100% ${pageLayout.pageHeight}px`, backgroundRepeat: 'repeat-y', backgroundPosition: 'top center', transform: "scale(" + (zoom / 100) + ")", transformOrigin: "top center" }}>
               {pageSettings.watermark && <div className="writer-watermark" style={{ opacity: pageSettings.watermarkOpacity }}>{pageSettings.watermark}</div>}
               <EditorContent editor={editor} />
               {pageSettings.caption && <div className="writer-page-caption">{pageSettings.caption}</div>}
