@@ -57,13 +57,13 @@ function downloadBlob(blob: Blob, filename: string) {
   URL.revokeObjectURL(url)
 }
 
-function collectParagraphs(node: JSONContent, output: { text: string; style?: string; bullet?: boolean }[] = [], style?: string) {
+function collectParagraphs(node: JSONContent, output: { node: JSONContent; style?: string }[] = [], style?: string) {
   if (node.type === 'heading') {
-    output.push({ text: flattenText(node), style: `heading${node.attrs?.level ?? 1}` })
+    output.push({ node, style: `heading${node.attrs?.level ?? 1}` })
     return output
   }
   if (node.type === 'paragraph') {
-    output.push({ text: flattenText(node), style })
+    output.push({ node, style })
     return output
   }
   if (node.type === 'listItem') {
@@ -94,11 +94,22 @@ async function exportDocx(content: JSONContent, title: string) {
     const heading = block.style === 'heading1' ? HeadingLevel.HEADING_1
       : block.style === 'heading2' ? HeadingLevel.HEADING_2
       : block.style === 'heading3' ? HeadingLevel.HEADING_3 : undefined
+    const runs = (block.node.content ?? []).map(part => {
+      const marks = new Set((part.marks ?? []).map(mark => mark.type))
+      return new TextRun({
+        text: flattenText(part),
+        bold: marks.has('bold'),
+        italics: marks.has('italic'),
+        underline: marks.has('underline') ? {} : undefined,
+        strike: marks.has('strike'),
+        highlight: marks.has('highlight') ? 'yellow' : undefined,
+      })
+    })
     return new Paragraph({
       heading,
       bullet: block.style === 'list' ? { level: 0 } : undefined,
       spacing: { after: heading ? 180 : 120, line: 300 },
-      children: [new TextRun({ text: block.text })],
+      children: runs.length ? runs : [new TextRun({ text: '' })],
     })
   })
   const doc = new Document({ title, sections: [{ properties: {}, children }] })
