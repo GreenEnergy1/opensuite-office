@@ -11,7 +11,17 @@
   "dependencies": {
     "lucide-react": "^0.468.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "@tiptap/react": "^3.10.0",
+    "@tiptap/starter-kit": "^3.10.0",
+    "@tiptap/extension-placeholder": "^3.10.0",
+    "@tiptap/extension-underline": "^3.10.0",
+    "@tiptap/extension-text-align": "^3.10.0",
+    "@tiptap/extension-highlight": "^3.10.0",
+    "@tiptap/extension-link": "^3.10.0",
+    "@tiptap/extension-table": "^3.10.0",
+    "mammoth": "^1.9.0",
+    "docx": "^9.2.0"
   },
   "devDependencies": {
     "@types/react": "^19.0.0",
