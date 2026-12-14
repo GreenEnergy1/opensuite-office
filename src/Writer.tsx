@@ -124,11 +124,61 @@ const WriterImage = Image.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
-      width: { default: '100%', parseHTML: element => element.getAttribute('width') || element.style.width || '100%', renderHTML: attrs => ({ width: attrs.width, style: `width: ${attrs.width}; max-width: 100%; height: auto; display: ${attrs.alignment === 'center' ? 'block' : 'inline-block'}; float: ${attrs.alignment === 'left' || attrs.alignment === 'right' ? attrs.alignment : 'none'}; margin: ${attrs.alignment === 'center' ? '12px auto' : '8px'}` }) },
-      alignment: { default: 'center', parseHTML: element => element.getAttribute('data-alignment') || 'center', renderHTML: attrs => ({ 'data-alignment': attrs.alignment }) },
+      width: {
+        default: '100%',
+        parseHTML: element => element.getAttribute('data-image-width') || element.getAttribute('width') || element.style.width || '100%',
+        renderHTML: attrs => ({ 'data-image-width': attrs.width }),
+      },
+      alignment: {
+        default: 'center',
+        parseHTML: element => element.getAttribute('data-alignment') || 'center',
+        renderHTML: attrs => ({ 'data-alignment': attrs.alignment }),
+      },
+      caption: {
+        default: '',
+        parseHTML: element => element.querySelector('figcaption')?.textContent || element.getAttribute('data-caption') || '',
+        renderHTML: attrs => attrs.caption ? { 'data-caption': attrs.caption } : {},
+      },
     }
   },
-  renderHTML({ HTMLAttributes }) { return ['img', mergeAttributes(this.options.HTMLAttributes, HTMLAttributes)] },
+  parseHTML() {
+    return [
+      {
+        tag: 'figure[data-writer-image]',
+        getAttrs: element => {
+          const figure = element as HTMLElement
+          const image = figure.querySelector('img')
+          if (!image) return false
+          return {
+            src: image.getAttribute('src'),
+            alt: image.getAttribute('alt'),
+            title: image.getAttribute('title'),
+            width: figure.getAttribute('data-image-width') || figure.style.width || '100%',
+            alignment: figure.getAttribute('data-alignment') || 'center',
+            caption: figure.querySelector('figcaption')?.textContent || '',
+          }
+        },
+      },
+      ...(this.parent?.() || []),
+    ]
+  },
+  renderHTML({ HTMLAttributes }) {
+    const { width = '100%', alignment = 'center', caption = '', ...imageAttributes } = HTMLAttributes
+    const float = alignment === 'left' || alignment === 'right' ? alignment : 'none'
+    const margin = alignment === 'center' ? '12px auto' : alignment === 'right' ? '8px 0 8px 12px' : '8px 12px 8px 0'
+    return [
+      'figure',
+      {
+        'data-writer-image': 'true',
+        'data-image-width': width,
+        'data-alignment': alignment,
+        class: 'writer-image-figure',
+        style: `width: ${width}; max-width: 100%; float: ${float}; margin: ${margin};`,
+      },
+      ['img', mergeAttributes(this.options.HTMLAttributes, imageAttributes, { style: 'display: block; width: 100%; height: auto;' })],
+      ...(caption ? [['figcaption', {}, caption]] : []),
+    ]
+  },
 })
 
 const writerExtensions = [
@@ -415,9 +465,8 @@ export default function Writer({ onBack }: { onBack: () => void }) {
   const addImageCaption = () => {
     if (!editor.isActive('image')) { alert('Select an image first.'); return }
     const caption = window.prompt('Image caption')
-    if (!caption?.trim()) return
-    const position = editor.state.selection.to
-    editor.chain().focus().insertContentAt(position, { type: 'paragraph', content: [{ type: 'text', text: caption.trim(), marks: [{ type: 'italic' }] }] }).run()
+    if (caption === null) return
+    editor.chain().focus().updateAttributes('image', { caption: caption.trim() }).run()
   }
 
   const saveNow = () => {
@@ -815,6 +864,11 @@ export default function Writer({ onBack }: { onBack: () => void }) {
         <ToolButton label="Add table row" disabled={!editor.isActive('table')} onClick={() => run(() => editor.chain().focus().addRowAfter().run())}><Plus size={15}/></ToolButton>
         <ToolButton label="Add table column" disabled={!editor.isActive('table')} onClick={() => run(() => editor.chain().focus().addColumnAfter().run())}><Plus size={15} /></ToolButton>
         <ToolButton label="Delete table" disabled={!editor.isActive('table')} onClick={() => run(() => editor.chain().focus().deleteTable().run())}><Table2 size={15}/></ToolButton>
+        <ToolButton label="Delete row" disabled={!editor.isActive('table')} onClick={() => run(() => editor.chain().focus().deleteRow().run())}><Table2 size={15}/></ToolButton>
+        <ToolButton label="Delete column" disabled={!editor.isActive('table')} onClick={() => run(() => editor.chain().focus().deleteColumn().run())}><Table2 size={15}/></ToolButton>
+        <ToolButton label="Merge cells" disabled={!editor.isActive('table')} onClick={() => run(() => editor.chain().focus().mergeCells().run())}><Table2 size={15}/></ToolButton>
+        <ToolButton label="Split cell" disabled={!editor.isActive('table')} onClick={() => run(() => editor.chain().focus().splitCell().run())}><Table2 size={15}/></ToolButton>
+        <ToolButton label="Toggle header row" disabled={!editor.isActive('table')} onClick={() => run(() => editor.chain().focus().toggleHeaderRow().run())}><Table2 size={15}/></ToolButton>
         <span className="toolbar-divider" />
         <select className="format-select" aria-label="Selected image width" disabled={!editor.isActive('image')} defaultValue="100%" onChange={event => setSelectedImageLayout({ width: event.target.value })}><option value="25%">Image 25%</option><option value="50%">Image 50%</option><option value="75%">Image 75%</option><option value="100%">Image 100%</option></select>
         <select className="format-select" aria-label="Image alignment" disabled={!editor.isActive('image')} defaultValue="center" onChange={event => setSelectedImageLayout({ alignment: event.target.value })}><option value="left">Float left</option><option value="center">Center</option><option value="right">Float right</option></select>
