@@ -24,7 +24,27 @@ import {
 
 const STORAGE_KEY = 'opensuite.writer.document.v1'
 const DEFAULT_TITLE = 'Untitled document'
-const pageLayout = createPageLayout({ size: 'Letter', marginTop: 25.4, marginBottom: 25.4, gap: 24 })
+type PaperSize = 'A3' | 'A4' | 'A5' | 'A6' | 'Letter' | 'Legal' | 'Tabloid' | 'Executive' | 'Custom'
+type PageSettings = { size: PaperSize; orientation: 'portrait' | 'landscape'; width: number; height: number; marginTop: number; marginRight: number; marginBottom: number; marginLeft: number; pageColor: string; backgroundImage: string; watermark: string; watermarkOpacity: number; caption: string }
+const PAGE_DIMENSIONS: Record<Exclude<PaperSize, 'Custom'>, [number, number]> = {
+  A3: [297, 420], A4: [210, 297], A5: [148, 210], A6: [105, 148],
+  Letter: [215.9, 279.4], Legal: [215.9, 355.6], Tabloid: [279.4, 431.8], Executive: [184.15, 266.7],
+}
+const DEFAULT_PAGE_SETTINGS: PageSettings = { size: 'Letter', orientation: 'portrait', width: 215.9, height: 279.4, marginTop: 25.4, marginRight: 25.4, marginBottom: 25.4, marginLeft: 25.4, pageColor: '#ffffff', backgroundImage: '', watermark: '', watermarkOpacity: 0.12, caption: '' }
+function readPageSettings(): PageSettings {
+  try { return { ...DEFAULT_PAGE_SETTINGS, ...JSON.parse(localStorage.getItem('opensuite.writer.page-settings.v1') || '{}') } }
+  catch { return DEFAULT_PAGE_SETTINGS }
+}
+function makePageLayout(settings: PageSettings) {
+  const widthMm = settings.orientation === 'portrait' ? settings.width : settings.height
+  const heightMm = settings.orientation === 'portrait' ? settings.height : settings.width
+  const px = (mm: number) => Math.round(mm * 96 / 25.4)
+  const top = px(settings.marginTop)
+  const bottom = px(settings.marginBottom)
+  const pageWidth = px(widthMm)
+  const pageHeight = px(heightMm)
+  return { contentHeight: px(heightMm - settings.marginTop - settings.marginBottom), marginTop: top, marginBottom: bottom, gap: 24, pageWidth, pageHeight }
+}
 
 const FontFamilyMark = Mark.create({
   name: 'fontFamily',
@@ -188,6 +208,11 @@ export default function Writer({ onBack }: { onBack: () => void }) {
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'unsaved'>('saved')
   const [wordCount, setWordCount] = useState(0)
   const [pageCount, setPageCount] = useState(1)
+  const [pageSettings, setPageSettings] = useState<PageSettings>(readPageSettings)
+  const [showNavigation, setShowNavigation] = useState(false)
+  const [navigationTab, setNavigationTab] = useState<'outline' | 'pages' | 'find'>('outline')
+  const [findQuery, setFindQuery] = useState('')
+  const pageImageRef = useRef<HTMLInputElement>(null)
   const titleRef = useRef(title)
   const [openMenu, setOpenMenu] = useState<string | null>(null)
   const [zoom, setZoom] = useState(100)
@@ -225,6 +250,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
     setWordCount(editor.getText().trim().split(/\s+/).filter(Boolean).length)
   }, [editor])
 
+  const pageLayout = useMemo(() => makePageLayout(pageSettings), [pageSettings])
   useEffect(() => {
     if (!editor) return
     editor.commands.setPageLayout(pageLayout)
@@ -232,7 +258,10 @@ export default function Writer({ onBack }: { onBack: () => void }) {
     editor.on('transaction', syncPageCount)
     syncPageCount()
     return () => editor.off('transaction', syncPageCount)
-  }, [editor])
+  }, [editor, pageLayout])
+  useEffect(() => {
+    try { localStorage.setItem('opensuite.writer.page-settings.v1', JSON.stringify(pageSettings)) } catch { /* Settings remain active for this session. */ }
+  }, [pageSettings])
 
   useEffect(() => { titleRef.current = title }, [title])
 
@@ -298,6 +327,32 @@ export default function Writer({ onBack }: { onBack: () => void }) {
     setOpenMenu(null)
   }
 
+  const updatePageSettings = (patch: Partial<PageSettings>) => setPageSettings(current => {
+    const next = { ...current, ...patch }
+    if (patch.size && patch.size !== 'Custom') { const [w, h] = PAGE_DIMENSIONS[patch.size]; next.width = w; next.height = h }
+    return next
+  })
+
+  const handlePageBackground = (file?: File) => {
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => { if (typeof reader.result === 'string') updatePageSettings({ backgroundImage: reader.result }) }
+    reader.readAsDataURL(file)
+  }
+
+  const findInDocument = () => {
+    if (!findQuery.trim()) return
+    const query = findQuery.toLocaleLowerCase()
+    let match: { from: number; to: number } | null = null
+    editor.state.doc.descendants((node, pos) => {
+      if (match || !node.isText || !node.text) return
+      const startAt = node.text.toLocaleLowerCase().indexOf(query)
+      if (startAt >= 0) match = { from: pos + startAt, to: pos + startAt + query.length }
+    })
+    if (match) editor.chain().focus().setTextSelection(match).run()
+    else alert('No match found in this document.')
+  }
+
   const handleTitle = (value: string) => {
     setTitle(value)
     setSaveState('saving')
@@ -351,6 +406,10 @@ export default function Writer({ onBack }: { onBack: () => void }) {
             { label: 'Page break', icon: FileText, action: () => editor.chain().focus().insertContent({ type: 'pageBreak' }).run() },
             { label: 'Link', icon: Link2, action: () => { const href = window.prompt('Enter a link URL'); if (href) editor.chain().focus().setLink({ href }).run() } },
           ] },
+          { name: 'Layout', items: [
+            { label: 'Page setup and margins', icon: FileText, action: () => { setShowNavigation(true); setNavigationTab('pages') } },
+            { label: 'Page background and watermark', icon: ImagePlus, action: () => { setShowNavigation(true); setNavigationTab('pages') } },
+          ] },
           { name: 'Format', items: [
             { label: 'Normal text', icon: FileText, action: () => editor.chain().focus().setParagraph().run() },
             { label: 'Heading 1', icon: FileText, action: () => editor.chain().focus().toggleHeading({ level: 1 }).run() },
@@ -363,7 +422,8 @@ export default function Writer({ onBack }: { onBack: () => void }) {
             { label: 'Zoom in', icon: ZoomIn, action: () => setZoom(value => Math.min(150, value + 10)) },
             { label: 'Zoom out', icon: ZoomOut, action: () => setZoom(value => Math.max(60, value - 10)) },
             { label: 'Reset zoom', icon: Search, action: () => setZoom(100) },
-            { label: showPageOutline ? 'Hide document outline' : 'Show document outline', icon: FileText, action: () => setShowPageOutline(value => !value) },
+            { label: showNavigation ? 'Hide navigation pane' : 'Show navigation pane', icon: Search, action: () => setShowNavigation(value => !value) },
+            { label: 'Page layout settings', icon: FileText, action: () => { setShowNavigation(true); setNavigationTab('pages') } },
           ] },
         ].map(menu => <div className="writer-menu-wrap" key={menu.name}>
           <button onClick={() => setOpenMenu(openMenu === menu.name ? null : menu.name)} className={openMenu === menu.name ? 'writer-menu-item active' : 'writer-menu-item'}>{menu.name}{menu.name !== 'Edit' && <ChevronDown size={12} />}</button>
@@ -423,12 +483,45 @@ export default function Writer({ onBack }: { onBack: () => void }) {
       </div>
 
       <main className="writer-workspace">
-        {showPageOutline && <aside className="writer-outline"><strong>Document outline</strong><p>Headings in your document will appear here.</p></aside>}
-        <div className="writer-ruler"><span>1 in</span><span>2 in</span><span>3 in</span><span>4 in</span><span>5 in</span><span>6 in</span></div>
-        <div className="paper-wrap">
-          <article className="document-page" style={{ width: pageLayout.pageWidth, minHeight: pageCount * (pageLayout.pageHeight + pageLayout.gap) - pageLayout.gap, transform: "scale(" + (zoom / 100) + ")", transformOrigin: "top center" }}>
-            <EditorContent editor={editor} />
-          </article>
+        {showNavigation && <aside className="writer-navigation">
+          <div className="writer-nav-head"><strong>Navigation</strong><button onClick={() => setShowNavigation(false)} aria-label="Close navigation">×</button></div>
+          <div className="writer-nav-tabs">
+            <button className={navigationTab === 'outline' ? 'active' : ''} onClick={() => setNavigationTab('outline')}>Outline</button>
+            <button className={navigationTab === 'pages' ? 'active' : ''} onClick={() => setNavigationTab('pages')}>Page setup</button>
+            <button className={navigationTab === 'find' ? 'active' : ''} onClick={() => setNavigationTab('find')}>Find</button>
+          </div>
+          {navigationTab === 'outline' && <div className="writer-nav-content">
+            {(() => { const headings: { text: string; level: number; pos: number }[] = []; editor.state.doc.descendants((node, pos) => { if (node.type.name === 'heading') headings.push({ text: node.textContent || 'Untitled heading', level: Number(node.attrs.level || 1), pos }) }); return headings.length ? headings.map((item, index) => <button className="writer-outline-link" key={index} style={{ paddingLeft: 10 + (item.level - 1) * 13 }} onClick={() => editor.chain().focus().setTextSelection(Math.min(item.pos + 1, editor.state.doc.content.size)).run()}>{item.text}</button>) : <p className="writer-nav-empty">Add headings to build your document outline.</p> })()}
+          </div>}
+          {navigationTab === 'pages' && <div className="writer-nav-content writer-page-settings">
+            <label>Paper size<select value={pageSettings.size} onChange={e => updatePageSettings({ size: e.target.value as PaperSize })}>{Object.keys(PAGE_DIMENSIONS).map(size => <option key={size}>{size}</option>)}<option value="Custom">Custom</option></select></label>
+            {pageSettings.size === 'Custom' && <div className="writer-setting-grid"><label>Width (mm)<input type="number" min="50" max="1000" value={pageSettings.width} onChange={e => updatePageSettings({ width: Number(e.target.value) || 50 })}/></label><label>Height (mm)<input type="number" min="50" max="1000" value={pageSettings.height} onChange={e => updatePageSettings({ height: Number(e.target.value) || 50 })}/></label></div>}
+            <label>Orientation<select value={pageSettings.orientation} onChange={e => updatePageSettings({ orientation: e.target.value as PageSettings['orientation'] })}><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
+            <strong className="writer-setting-heading">Margins (mm)</strong>
+            <div className="writer-setting-grid">{(['marginTop','marginRight','marginBottom','marginLeft'] as const).map(key => <label key={key}>{({marginTop:'Top',marginRight:'Right',marginBottom:'Bottom',marginLeft:'Left'})[key]}<input type="number" min="0" max="100" step="0.5" value={pageSettings[key]} onChange={e => updatePageSettings({ [key]: Math.max(0, Number(e.target.value) || 0) })}/></label>)}</div>
+            <div className="writer-margin-presets"><button onClick={() => updatePageSettings({marginTop:25.4,marginRight:25.4,marginBottom:25.4,marginLeft:25.4})}>Normal</button><button onClick={() => updatePageSettings({marginTop:12.7,marginRight:12.7,marginBottom:12.7,marginLeft:12.7})}>Narrow</button><button onClick={() => updatePageSettings({marginTop:25.4,marginRight:50.8,marginBottom:25.4,marginLeft:50.8})}>Wide</button></div>
+            <strong className="writer-setting-heading">Page appearance</strong>
+            <label>Page colour<input type="color" value={pageSettings.pageColor} onChange={e => updatePageSettings({pageColor:e.target.value})}/></label>
+            <button className="writer-setting-button" onClick={() => pageImageRef.current?.click()}>{pageSettings.backgroundImage ? 'Change background image' : 'Add background image'}</button>
+            {pageSettings.backgroundImage && <button className="writer-setting-button subtle" onClick={() => updatePageSettings({backgroundImage:''})}>Remove background image</button>}
+            <label>Watermark text<input type="text" placeholder="e.g. DRAFT" value={pageSettings.watermark} onChange={e => updatePageSettings({watermark:e.target.value})}/></label>
+            <label>Watermark opacity<input type="range" min="0.03" max="0.4" step="0.01" value={pageSettings.watermarkOpacity} onChange={e => updatePageSettings({watermarkOpacity:Number(e.target.value)})}/></label>
+            <label>Page caption / footer<input type="text" placeholder="Optional document caption" value={pageSettings.caption} onChange={e => updatePageSettings({caption:e.target.value})}/></label>
+          </div>}
+          {navigationTab === 'find' && <div className="writer-nav-content"><label className="writer-find-label">Find in document<input value={findQuery} onChange={e => setFindQuery(e.target.value)} onKeyDown={e => { if(e.key === 'Enter') findInDocument() }} placeholder="Search text…"/></label><button className="writer-setting-button" onClick={findInDocument}>Find next</button></div>}
+        </aside>}
+        <div className="writer-canvas">
+          <div className="writer-ruler" style={{ width: pageLayout.pageWidth, maxWidth: '100%' }}>
+            <div className="writer-ruler-scale"><span>0</span>{Array.from({length: Math.max(2, Math.floor((pageLayout.pageWidth / 96) / 1))}, (_, i) => <span key={i}>{i + 1}″</span>)}</div>
+            <div className="writer-ruler-margins" style={{ left: (pageSettings.marginLeft / (pageSettings.orientation === 'portrait' ? pageSettings.width : pageSettings.height)) * 100 + '%', right: (pageSettings.marginRight / (pageSettings.orientation === 'portrait' ? pageSettings.width : pageSettings.height)) * 100 + '%' }} />
+          </div>
+          <div className="paper-wrap">
+            <article className="document-page" style={{ width: pageLayout.pageWidth, minHeight: pageCount * (pageLayout.pageHeight + pageLayout.gap) - pageLayout.gap, padding: `${pageLayout.marginTop}px ${pageSettings.marginRight * 96 / 25.4}px ${pageLayout.marginBottom}px ${pageSettings.marginLeft * 96 / 25.4}px`, backgroundColor: pageSettings.pageColor, backgroundImage: pageSettings.backgroundImage ? `url("${pageSettings.backgroundImage}")` : undefined, backgroundSize: 'cover', backgroundPosition: 'center', transform: "scale(" + (zoom / 100) + ")", transformOrigin: "top center" }}>
+              {pageSettings.watermark && <div className="writer-watermark" style={{ opacity: pageSettings.watermarkOpacity }}>{pageSettings.watermark}</div>}
+              <EditorContent editor={editor} />
+              {pageSettings.caption && <div className="writer-page-caption">{pageSettings.caption}</div>}
+            </article>
+          </div>
         </div>
       </main>
 
@@ -438,6 +531,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
 
       <input ref={importRef} className="visually-hidden" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={event => handleImport(event.target.files?.[0])} />
       <input id="writer-image-input" className="visually-hidden" type="file" accept="image/*" onChange={event => handleImage(event.target.files?.[0])} />
+      <input ref={pageImageRef} className="visually-hidden" type="file" accept="image/*" onChange={event => handlePageBackground(event.target.files?.[0])} />
     </div>
   )
 }
