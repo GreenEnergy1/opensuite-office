@@ -41,7 +41,7 @@ function escapeSvgText(value: string) {
 }
 
 function escapeCssString(value: string) {
-  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\\r\\n]/g, ' ')
+  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\r\n]/g, ' ')
 }
 
 function pageSvgData(svg: string) {
