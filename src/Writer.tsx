@@ -40,6 +40,10 @@ function escapeSvgText(value: string) {
   return value.replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[character]!)
 }
 
+function escapeCssString(value: string) {
+  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\\r\\n]/g, ' ')
+}
+
 function pageSvgData(svg: string) {
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
 }
@@ -556,7 +560,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
             <div className="writer-ruler-margins" style={{ left: (pageSettings.marginLeft / (pageSettings.orientation === 'portrait' ? pageSettings.width : pageSettings.height)) * 100 + '%', right: (pageSettings.marginRight / (pageSettings.orientation === 'portrait' ? pageSettings.width : pageSettings.height)) * 100 + '%' }} />
           </div>
           <div className="paper-wrap">
-            <style>{`@page { size: ${pageSettings.orientation === "portrait" ? pageSettings.width : pageSettings.height}mm ${pageSettings.orientation === "portrait" ? pageSettings.height : pageSettings.width}mm; margin: ${pageSettings.marginTop}mm ${pageSettings.marginRight}mm ${pageSettings.marginBottom}mm ${pageSettings.marginLeft}mm; @bottom-center { content: "${escapeSvgText(pageSettings.caption)}"; font: 9pt Arial, sans-serif; color: #777; } @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 9pt Arial, sans-serif; color: #777; } } @media print { .document-page { background-size: 100% ${pageLayout.pageHeight}px !important; } .page-break-spacer { display: none !important; height: 0 !important; } .page-break-spacer + * { break-before: page !important; page-break-before: always !important; } .page-break-gap { display: none !important; } }`}</style>
+            <style>{`@page { size: ${pageSettings.orientation === "portrait" ? pageSettings.width : pageSettings.height}mm ${pageSettings.orientation === "portrait" ? pageSettings.height : pageSettings.width}mm; margin: ${pageSettings.marginTop}mm ${pageSettings.marginRight}mm ${pageSettings.marginBottom}mm ${pageSettings.marginLeft}mm; @bottom-center { content: "${escapeCssString(pageSettings.caption)}"; font: 9pt Arial, sans-serif; color: #777; } @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 9pt Arial, sans-serif; color: #777; } } @media print { .document-page { background-size: 100% ${pageLayout.pageHeight}px !important; } .page-break-spacer { display: none !important; height: 0 !important; } .page-break-spacer + * { break-before: page !important; page-break-before: always !important; } .page-break-gap { display: none !important; } }`}</style>
             <article className="document-page" style={{ width: pageLayout.pageWidth, minHeight: pageCount * (pageLayout.pageHeight + pageLayout.gap) - pageLayout.gap, padding: `${pageLayout.marginTop}px ${pageSettings.marginRight * 96 / 25.4}px ${pageLayout.marginBottom}px ${pageSettings.marginLeft * 96 / 25.4}px`, backgroundColor: pageSettings.pageColor, backgroundImage: pageArtwork.image, backgroundSize: pageArtwork.size || undefined, backgroundRepeat: 'repeat-y', backgroundPosition: 'top center', transform: "scale(" + (zoom / 100) + ")", transformOrigin: "top center" }}>
               <EditorContent editor={editor} />
             </article>
