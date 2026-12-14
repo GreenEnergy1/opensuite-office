@@ -21,7 +21,8 @@
     "@tiptap/extension-link": "^3.10.0",
     "@tiptap/extension-table": "^3.10.0",
     "mammoth": "^1.9.0",
-    "docx": "^9.2.0"
+    "docx": "^9.2.0",
+    "@tiptap/extension-image": "^3.10.0"
   },
   "devDependencies": {
     "@types/react": "^19.0.0",
