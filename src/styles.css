@@ -178,3 +178,5 @@ button{cursor:pointer}
 
 .writer-bookmark-anchor{display:inline-block;margin:0 3px;padding:2px 6px;border-radius:5px;background:#fff4d8;color:#946b12;font:10px 'DM Sans',sans-serif;vertical-align:middle;white-space:nowrap}
 .writer-find-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+
+.writer-prose img{cursor:pointer}.writer-prose img.ProseMirror-selectednode{outline:2px solid #4b91e8;outline-offset:3px}.writer-prose td,.writer-prose th{position:relative}.writer-prose .tableWrapper{overflow-x:auto;max-width:100%}.writer-prose table{table-layout:fixed}.writer-prose td p,.writer-prose th p{margin:0}
