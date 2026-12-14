@@ -154,3 +154,17 @@ button{cursor:pointer}
 .writer-page-thumbnails button:hover{border-color:#d9e8fb;background:#f6faff}
 .writer-page-thumb{display:block;width:35px;height:47px;border:1px solid #dedee3;border-radius:2px;background:linear-gradient(#fff,#fff);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .writer-page-thumbnails small{font-size:9px}
+
+
+/* Real page-flow polish */
+.writer-page-thumb{position:relative;overflow:hidden;background:#fff}
+.writer-page-thumb:before{content:"";position:absolute;top:8px;left:5px;right:5px;height:1px;background:#d9dce2;box-shadow:0 5px 0 #e4e6eb,0 10px 0 #e4e6eb,0 15px 0 #e4e6eb,0 20px 0 #e4e6eb,0 25px 0 #e4e6eb}
+.writer-page-thumbnails button:focus-visible{outline:2px solid #0071e3;outline-offset:2px}
+@media print{
+  .writer-shell,.writer-workspace,.writer-canvas,.paper-wrap{height:auto!important;min-height:0!important;overflow:visible!important}
+  .document-page{min-height:0!important;margin:0!important;border:0!important;box-shadow:none!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+  .writer-prose{min-height:0!important}
+  .page-break-spacer{display:none!important;height:0!important}
+  .page-break-spacer + *{break-before:page!important;page-break-before:always!important}
+  .page-break-gap{display:none!important}
+}
