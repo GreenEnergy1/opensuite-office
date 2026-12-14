@@ -343,13 +343,13 @@ export default function Writer({ onBack }: { onBack: () => void }) {
   const findInDocument = () => {
     if (!findQuery.trim()) return
     const query = findQuery.toLocaleLowerCase()
-    let match: { from: number; to: number } | null = null
+    const found: { match: { from: number; to: number } | null } = { match: null }
     editor.state.doc.descendants((node, pos) => {
-      if (match || !node.isText || !node.text) return
+      if (found.match || !node.isText || !node.text) return
       const startAt = node.text.toLocaleLowerCase().indexOf(query)
-      if (startAt >= 0) match = { from: pos + startAt, to: pos + startAt + query.length }
+      if (startAt >= 0) found.match = { from: pos + startAt, to: pos + startAt + query.length }
     })
-    if (match) editor.chain().focus().setTextSelection(match).run()
+    if (found.match) editor.chain().focus().setTextSelection(found.match).run()
     else alert('No match found in this document.')
   }
 
