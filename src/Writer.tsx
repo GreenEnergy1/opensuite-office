@@ -353,7 +353,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
         }}><Link2 size={16} /></ToolButton>
         <ToolButton label="Clear formatting" onClick={() => run(() => editor.chain().focus().unsetAllMarks().clearNodes().run())}><Code size={16} /></ToolButton>
         <div className="toolbar-fill" />
-        <button className="more-tools" title="More tools" onClick={() => setShowInsert(!showInsert)}><MoreHorizontal size={18} /></button>
+        <button className="more-tools" title="More tools" onClick={() => setOpenMenu(openMenu === "Insert" ? null : "Insert")}><MoreHorizontal size={18} /></button>
       </div>
 
       <main className="writer-workspace">
