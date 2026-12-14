@@ -12,9 +12,10 @@ import Link from '@tiptap/extension-link'
 import UnderlineExtension from '@tiptap/extension-underline'
 import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowLeft, Bold, Check,
-  ChevronDown, Code, Download, FileUp, Highlighter, ImagePlus,
-  Italic, Link2, List, ListOrdered, MoreHorizontal, Printer, FileText,
-  Redo2, Save, Strikethrough, Table2, Underline, Undo2
+  ChevronDown, Code, Download, FileUp, Highlighter, ImagePlus, Italic, Link2,
+  List, ListOrdered, MoreHorizontal, Printer, FileText, Redo2, Save,
+  Strikethrough, Table2, Underline, Undo2, Plus, FileDown, Search, MessageSquare,
+  Share2, ZoomIn, ZoomOut, Scissors, Copy, Clipboard
 } from 'lucide-react'
 
 const STORAGE_KEY = 'opensuite.writer.document.v1'
@@ -144,7 +145,9 @@ export default function Writer({ onBack }: { onBack: () => void }) {
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'unsaved'>('saved')
   const [wordCount, setWordCount] = useState(0)
   const titleRef = useRef(title)
-  const [showInsert, setShowInsert] = useState(false)
+  const [openMenu, setOpenMenu] = useState<string | null>(null)
+  const [zoom, setZoom] = useState(100)
+  const [showPageOutline, setShowPageOutline] = useState(false)
   const importRef = useRef<HTMLInputElement>(null)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -227,6 +230,21 @@ export default function Writer({ onBack }: { onBack: () => void }) {
     reader.readAsDataURL(file)
   }
 
+  const saveNow = () => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ title, content: editor?.getJSON(), updatedAt: Date.now() }))
+      setSaveState('saved')
+    } catch { setSaveState('unsaved') }
+  }
+
+  const createNewDocument = () => {
+    if (!editor || !window.confirm('Start a new blank document? Export your current document first if you want to keep a separate copy.')) return
+    editor.commands.setContent({ type: 'doc', content: [{ type: 'paragraph' }] })
+    setTitle(DEFAULT_TITLE)
+    setWordCount(0)
+    setOpenMenu(null)
+  }
+
   const handleTitle = (value: string) => {
     setTitle(value)
     setSaveState('saving')
@@ -249,24 +267,58 @@ export default function Writer({ onBack }: { onBack: () => void }) {
           <span className={`save-indicator ${saveState}`}>{saveState === 'saved' ? <Check size={12} /> : <Save size={12} />}{saveState === 'saved' ? 'Saved locally' : saveState === 'saving' ? 'Saving…' : 'Not saved'}</span>
         </div>
         <div className="writer-top-actions">
+          <button className="writer-quiet-button" title="Comments are planned for a future collaboration release" onClick={() => alert("Comments will arrive with cloud collaboration. This version saves locally in your browser.")}><MessageSquare size={15} /><span>Comments</span></button>
+          <button className="writer-quiet-button" title="Sharing requires an account and cloud storage" onClick={() => alert("Online sharing is not connected yet. Your document is currently stored only in this browser.")}><Share2 size={15} /><span>Share</span></button>
           <button className="writer-quiet-button" onClick={() => window.print()}><Printer size={15} /><span>Print</span></button>
           <button className="writer-export-button" onClick={() => exportDocx(editor.getJSON(), title).catch(error => { console.error(error); alert('DOCX export failed.') })}><Download size={15} /> Export DOCX</button>
         </div>
       </header>
 
       <div className="writer-menu-row">
-        <button onClick={() => setShowInsert(false)} className="writer-menu-item">File <ChevronDown size={12} /></button>
-        <button onClick={() => setShowInsert(false)} className="writer-menu-item">Edit</button>
-        <button onClick={() => setShowInsert(!showInsert)} className={showInsert ? 'writer-menu-item active' : 'writer-menu-item'}>Insert <ChevronDown size={12} /></button>
-        <button onClick={() => setShowInsert(false)} className="writer-menu-item">Format</button>
-        <button onClick={() => setShowInsert(false)} className="writer-menu-item">View</button>
-        {showInsert && <div className="insert-menu">
-          <button onClick={() => { editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(); setShowInsert(false) }}><Table2 size={15} /> Table (3 × 3)</button>
-          <button onClick={() => { importRef.current?.click(); setShowInsert(false) }}><FileUp size={15} /> Import Word document</button>
-          <button onClick={() => { document.getElementById('writer-image-input')?.click(); setShowInsert(false) }}><ImagePlus size={15} /> Insert image</button>
-        </div>}
+        {[
+          { name: 'File', items: [
+            { label: 'New document', icon: Plus, action: createNewDocument },
+            { label: 'Import Word document', icon: FileUp, action: () => importRef.current?.click() },
+            { label: 'Download as Word (.docx)', icon: FileDown, action: () => exportDocx(editor.getJSON(), title).catch(() => alert('DOCX export failed.')) },
+            { label: 'Print', icon: Printer, action: () => window.print() },
+            { label: 'Save now', icon: Save, action: saveNow },
+          ] },
+          { name: 'Edit', items: [
+            { label: 'Undo', icon: Undo2, action: () => editor.chain().focus().undo().run() },
+            { label: 'Redo', icon: Redo2, action: () => editor.chain().focus().redo().run() },
+            { label: 'Cut', icon: Scissors, action: () => document.execCommand('cut') },
+            { label: 'Copy', icon: Copy, action: () => document.execCommand('copy') },
+            { label: 'Paste', icon: Clipboard, action: async () => { try { const value = await navigator.clipboard.readText(); editor.chain().focus().insertContent(value).run() } catch { alert('Clipboard access was blocked. Use Ctrl+V instead.') } } },
+            { label: 'Select all', icon: Search, action: () => editor.chain().focus().selectAll().run() },
+          ] },
+          { name: 'Insert', items: [
+            { label: 'Table (3 × 3)', icon: Table2, action: () => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
+            { label: 'Image', icon: ImagePlus, action: () => document.getElementById('writer-image-input')?.click() },
+            { label: 'Import Word document', icon: FileUp, action: () => importRef.current?.click() },
+            { label: 'Link', icon: Link2, action: () => { const href = window.prompt('Enter a link URL'); if (href) editor.chain().focus().setLink({ href }).run() } },
+          ] },
+          { name: 'Format', items: [
+            { label: 'Normal text', icon: FileText, action: () => editor.chain().focus().setParagraph().run() },
+            { label: 'Heading 1', icon: FileText, action: () => editor.chain().focus().toggleHeading({ level: 1 }).run() },
+            { label: 'Heading 2', icon: FileText, action: () => editor.chain().focus().toggleHeading({ level: 2 }).run() },
+            { label: 'Bulleted list', icon: List, action: () => editor.chain().focus().toggleBulletList().run() },
+            { label: 'Numbered list', icon: ListOrdered, action: () => editor.chain().focus().toggleOrderedList().run() },
+            { label: 'Clear formatting', icon: Code, action: () => editor.chain().focus().unsetAllMarks().clearNodes().run() },
+          ] },
+          { name: 'View', items: [
+            { label: 'Zoom in', icon: ZoomIn, action: () => setZoom(value => Math.min(150, value + 10)) },
+            { label: 'Zoom out', icon: ZoomOut, action: () => setZoom(value => Math.max(60, value - 10)) },
+            { label: 'Reset zoom', icon: Search, action: () => setZoom(100) },
+            { label: showPageOutline ? 'Hide document outline' : 'Show document outline', icon: FileText, action: () => setShowPageOutline(value => !value) },
+          ] },
+        ].map(menu => <div className="writer-menu-wrap" key={menu.name}>
+          <button onClick={() => setOpenMenu(openMenu === menu.name ? null : menu.name)} className={openMenu === menu.name ? 'writer-menu-item active' : 'writer-menu-item'}>{menu.name}{menu.name !== 'Edit' && <ChevronDown size={12} />}</button>
+          {openMenu === menu.name && <div className="writer-dropdown">
+            {menu.items.map(item => <button key={item.label} onClick={() => { item.action(); setOpenMenu(null) }}><item.icon size={14} />{item.label}</button>)}
+          </div>}
+        </div>)}
         <div className="writer-menu-spacer" />
-        <span className="writer-mode-label">PAGE VIEW</span>
+        <span className="writer-mode-label">{zoom}%</span>
       </div>
 
       <div className="writer-toolbar" role="toolbar" aria-label="Text formatting">
@@ -305,16 +357,17 @@ export default function Writer({ onBack }: { onBack: () => void }) {
       </div>
 
       <main className="writer-workspace">
+        {showPageOutline && <aside className="writer-outline"><strong>Document outline</strong><p>Headings in your document will appear here.</p></aside>}
         <div className="writer-ruler"><span>1 in</span><span>2 in</span><span>3 in</span><span>4 in</span><span>5 in</span><span>6 in</span></div>
         <div className="paper-wrap">
-          <article className="document-page">
+          <article className="document-page" style={{ transform: "scale(" + (zoom / 100) + ")", transformOrigin: "top center" }}>
             <EditorContent editor={editor} />
           </article>
         </div>
       </main>
 
       <footer className="writer-statusbar">
-        <span>{wordCount.toLocaleString()} words</span><span className="status-separator">·</span><span>English (US)</span><span className="status-spacer" /><span>100%</span><span className="status-separator">·</span><span>Page layout</span>
+        <span>{wordCount.toLocaleString()} words</span><span className="status-separator">·</span><span>English (US)</span><span className="status-spacer" /><span>{zoom}%</span><span className="status-separator">·</span><span>Page layout</span>
       </footer>
 
       <input ref={importRef} className="visually-hidden" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={event => handleImport(event.target.files?.[0])} />
