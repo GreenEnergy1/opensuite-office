@@ -95,6 +95,13 @@ const PageBreak = Node.create({
   renderHTML() { return ['div', { 'data-writer-page-break': 'true', class: 'writer-page-break', contenteditable: 'false' }, ['span', {}, 'Page break']] },
 })
 
+const BookmarkNode = Node.create({
+  name: 'writerBookmark', group: 'inline', inline: true, atom: true, selectable: true,
+  addAttributes() { return { id: { default: null }, label: { default: 'Bookmark' } } },
+  parseHTML() { return [{ tag: 'span[data-writer-bookmark]' }] },
+  renderHTML({ HTMLAttributes }) { return ['span', { ...HTMLAttributes, 'data-writer-bookmark': 'true', class: 'writer-bookmark-anchor', contenteditable: 'false' }, `◆ ${HTMLAttributes.label || 'Bookmark'}`] },
+})
+
 const writerExtensions = [
   StarterKit.configure({ link: false, underline: false }),
   Link.configure({ openOnClick: false }),
@@ -103,7 +110,7 @@ const writerExtensions = [
   Placeholder.configure({ placeholder: 'Start writing your document…' }),
   TextAlign.configure({ types: ['heading', 'paragraph'] }),
   Highlight,
-  FontFamilyMark, FontSizeMark, TextColorMark, ParagraphSpacing, PageBreak,
+  FontFamilyMark, FontSizeMark, TextColorMark, ParagraphSpacing, PageBreak, BookmarkNode,
   TableKit.configure({ table: { resizable: true } }),
   Pagination.configure({ pageSelector: '.document-page' }),
 ]
@@ -225,6 +232,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
   const [showNavigation, setShowNavigation] = useState(false)
   const [navigationTab, setNavigationTab] = useState<'outline' | 'pages' | 'find'>('outline')
   const [findQuery, setFindQuery] = useState('')
+  const [replaceQuery, setReplaceQuery] = useState('')
   const pageImageRef = useRef<HTMLInputElement>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef(title)
@@ -402,14 +410,63 @@ export default function Writer({ onBack }: { onBack: () => void }) {
   const findInDocument = () => {
     if (!findQuery.trim()) return
     const query = findQuery.toLocaleLowerCase()
-    const found: { match: { from: number; to: number } | null } = { match: null }
+    const { to } = editor.state.selection
+    const matches: { from: number; to: number }[] = []
     editor.state.doc.descendants((node, pos) => {
-      if (found.match || !node.isText || !node.text) return
-      const startAt = node.text.toLocaleLowerCase().indexOf(query)
-      if (startAt >= 0) found.match = { from: pos + startAt, to: pos + startAt + query.length }
+      if (!node.isText || !node.text) return
+      let offset = 0
+      while (true) {
+        const index = node.text.toLocaleLowerCase().indexOf(query, offset)
+        if (index < 0) break
+        matches.push({ from: pos + index, to: pos + index + query.length })
+        offset = index + Math.max(1, query.length)
+      }
     })
-    if (found.match) editor.chain().focus().setTextSelection(found.match).run()
+    const next = matches.find(match => match.from >= to) || matches[0]
+    if (next) editor.chain().focus().setTextSelection(next).scrollIntoView().run()
     else alert('No match found in this document.')
+  }
+
+  const replaceCurrent = () => {
+    if (!findQuery.trim()) return
+    const { from, to } = editor.state.selection
+    const selected = editor.state.doc.textBetween(from, to, '')
+    if (selected.toLocaleLowerCase() !== findQuery.toLocaleLowerCase()) { findInDocument(); return }
+    editor.chain().focus().insertContentAt({ from, to }, replaceQuery).run()
+  }
+
+  const replaceAll = () => {
+    if (!findQuery.trim()) return
+    const query = findQuery.toLocaleLowerCase()
+    const replacements: { from: number; to: number }[] = []
+    editor.state.doc.descendants((node, pos) => {
+      if (!node.isText || !node.text) return
+      let offset = 0
+      while (true) {
+        const index = node.text.toLocaleLowerCase().indexOf(query, offset)
+        if (index < 0) break
+        replacements.push({ from: pos + index, to: pos + index + query.length })
+        offset = index + Math.max(1, query.length)
+      }
+    })
+    if (!replacements.length) { alert('No matches found in this document.'); return }
+    const transaction = editor.state.tr
+    for (const match of replacements.reverse()) transaction.insertText(replaceQuery, match.from, match.to)
+    editor.view.dispatch(transaction)
+  }
+
+  const addBookmark = () => {
+    const label = window.prompt('Name this bookmark', 'Bookmark')
+    if (!label?.trim()) return
+    editor.chain().focus().insertContent({ type: 'writerBookmark', attrs: { id: `bookmark-${Date.now()}`, label: label.trim() } }).run()
+  }
+
+  const getBookmarks = () => {
+    const bookmarks: { id: string; label: string; pos: number }[] = []
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name === 'writerBookmark') bookmarks.push({ id: String(node.attrs.id || pos), label: String(node.attrs.label || 'Bookmark'), pos })
+    })
+    return bookmarks
   }
 
   const copyTextFormat = () => {
@@ -476,6 +533,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
             { label: 'Select all', icon: Search, action: () => editor.chain().focus().selectAll().run() },
           ] },
           { name: 'Insert', items: [
+            { label: 'Add bookmark', icon: Plus, action: addBookmark },
             { label: 'Table (3 × 3)', icon: Table2, action: () => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
             { label: 'Image', icon: ImagePlus, action: () => document.getElementById('writer-image-input')?.click() },
             { label: 'Import Word document', icon: FileUp, action: () => importRef.current?.click() },
@@ -574,12 +632,14 @@ export default function Writer({ onBack }: { onBack: () => void }) {
           <div className="writer-nav-head"><strong>Navigation</strong><button onClick={() => setShowNavigation(false)} aria-label="Close navigation">×</button></div>
           <div className="writer-nav-tabs">
             <button className={navigationTab === 'outline' ? 'active' : ''} onClick={() => setNavigationTab('outline')}>Outline</button>
+            <button className={navigationTab === 'bookmarks' ? 'active' : ''} onClick={() => setNavigationTab('bookmarks')}>Marks</button>
             <button className={navigationTab === 'pages' ? 'active' : ''} onClick={() => setNavigationTab('pages')}>Page setup</button>
             <button className={navigationTab === 'find' ? 'active' : ''} onClick={() => setNavigationTab('find')}>Find</button>
           </div>
           {navigationTab === 'outline' && <div className="writer-nav-content">
             {(() => { const headings: { text: string; level: number; pos: number }[] = []; editor.state.doc.descendants((node, pos) => { if (node.type.name === 'heading') headings.push({ text: node.textContent || 'Untitled heading', level: Number(node.attrs.level || 1), pos }) }); return headings.length ? headings.map((item, index) => <button className="writer-outline-link" key={index} style={{ paddingLeft: 10 + (item.level - 1) * 13 }} onClick={() => editor.chain().focus().setTextSelection(Math.min(item.pos + 1, editor.state.doc.content.size)).run()}>{item.text}</button>) : <p className="writer-nav-empty">Add headings to build your document outline.</p> })()}
           </div>}
+          {navigationTab === 'bookmarks' && <div className="writer-nav-content">{getBookmarks().map(item => <button className="writer-outline-link" key={item.id} onClick={() => editor.chain().focus().setTextSelection(Math.min(item.pos + 1, editor.state.doc.content.size)).scrollIntoView().run()}>{item.label}</button>)}{getBookmarks().length === 0 && <p className="writer-nav-empty">Add bookmarks from Insert → Add bookmark to jump back to important places.</p>}</div>}
           {navigationTab === 'pages' && <div className="writer-nav-content writer-page-settings">
             <label>Paper size<select value={pageSettings.size} onChange={e => updatePageSettings({ size: e.target.value as PaperSize })}>{Object.keys(PAGE_DIMENSIONS).map(size => <option key={size}>{size}</option>)}<option value="Custom">Custom</option></select></label>
             {pageSettings.size === 'Custom' && <div className="writer-setting-grid"><label>Width (mm)<input type="number" min="50" max="1000" value={pageSettings.width} onChange={e => updatePageSettings({ width: Number(e.target.value) || 50 })}/></label><label>Height (mm)<input type="number" min="50" max="1000" value={pageSettings.height} onChange={e => updatePageSettings({ height: Number(e.target.value) || 50 })}/></label></div>}
@@ -597,7 +657,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
             <label>Watermark opacity<input type="range" min="0.03" max="0.4" step="0.01" value={pageSettings.watermarkOpacity} onChange={e => updatePageSettings({watermarkOpacity:Number(e.target.value)})}/></label>
             <label>Page caption / footer<input type="text" placeholder="Optional document caption" value={pageSettings.caption} onChange={e => updatePageSettings({caption:e.target.value})}/></label>
           </div>}
-          {navigationTab === 'find' && <div className="writer-nav-content"><label className="writer-find-label">Find in document<input value={findQuery} onChange={e => setFindQuery(e.target.value)} onKeyDown={e => { if(e.key === 'Enter') findInDocument() }} placeholder="Search text…"/></label><button className="writer-setting-button" onClick={findInDocument}>Find next</button></div>}
+          {navigationTab === 'find' && <div className="writer-nav-content"><label className="writer-find-label">Find in document<input value={findQuery} onChange={e => setFindQuery(e.target.value)} onKeyDown={e => { if(e.key === 'Enter') findInDocument() }} placeholder="Search text…"/></label><label className="writer-find-label">Replace with<input value={replaceQuery} onChange={e => setReplaceQuery(e.target.value)} onKeyDown={e => { if(e.key === 'Enter') replaceCurrent() }} placeholder="Replacement text…"/></label><button className="writer-setting-button" onClick={findInDocument}>Find next</button><div className="writer-find-actions"><button className="writer-setting-button" onClick={replaceCurrent}>Replace</button><button className="writer-setting-button" onClick={replaceAll}>Replace all</button></div></div>}
         </aside>}
         <div className="writer-canvas" ref={canvasRef}>
           <div className="writer-ruler" style={{ width: pageLayout.pageWidth, maxWidth: '100%' }}>
