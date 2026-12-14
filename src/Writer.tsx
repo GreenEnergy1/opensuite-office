@@ -11,6 +11,7 @@ import { TableKit } from '@tiptap/extension-table'
 import Image from '@tiptap/extension-image'
 import Link from '@tiptap/extension-link'
 import UnderlineExtension from '@tiptap/extension-underline'
+import { Button } from '@astryxdesign/core/Button'
 import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowLeft, Bold, Check,
   ChevronDown, Code, Download, FileUp, Highlighter, ImagePlus, Italic, Link2,
@@ -308,7 +309,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
           <button className="writer-quiet-button" title="Comments are planned for a future collaboration release" onClick={() => alert("Comments will arrive with cloud collaboration. This version saves locally in your browser.")}><MessageSquare size={15} /><span>Comments</span></button>
           <button className="writer-quiet-button" title="Sharing requires an account and cloud storage" onClick={() => alert("Online sharing is not connected yet. Your document is currently stored only in this browser.")}><Share2 size={15} /><span>Share</span></button>
           <button className="writer-quiet-button" onClick={() => window.print()}><Printer size={15} /><span>Print</span></button>
-          <button className="writer-export-button" onClick={() => exportDocx(editor.getJSON(), title).catch(error => { console.error(error); alert('DOCX export failed.') })}><Download size={15} /> Export DOCX</button>
+          <Button className="writer-export-button apple-export-button" label="Export DOCX" variant="primary" size="md" icon={<Download size={15} />} onClick={() => exportDocx(editor.getJSON(), title).catch(error => { console.error(error); alert('DOCX export failed.') })} />
         </div>
       </header>
 
