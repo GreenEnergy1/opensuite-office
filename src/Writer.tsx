@@ -509,6 +509,91 @@ export default function Writer({ onBack }: { onBack: () => void }) {
     setFormatPainter(null)
   }
 
+  const insertTemplate = () => {
+    const choice = window.prompt('Choose a template:\n1. Letter\n2. Report\n3. Essay\n4. CV / Résumé\n5. Meeting notes', '1')
+    if (!choice) return
+    const templates: Record<string, { title: string; content: JSONContent }> = {
+      '1': { title: 'Letter', content: { type: 'doc', content: [
+        { type: 'paragraph', content: [{ type: 'text', text: '[Your name]' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: '[Your address] · [Email] · [Phone]' }] },
+        { type: 'paragraph' },
+        { type: 'paragraph', content: [{ type: 'text', text: '[Date]' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: '[Recipient name]' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: '[Recipient address]' }] },
+        { type: 'paragraph' },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Dear [Recipient],' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: '[Write your opening paragraph. State the purpose of this letter clearly.]' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: '[Add supporting details in the next paragraph.]' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Yours sincerely,' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: '[Your name]' }] },
+      ] } },
+      '2': { title: 'Report', content: { type: 'doc', content: [
+        { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: '[Report title]' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Prepared by: [Name]  ·  Date: [Date]' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Executive summary' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: '[Summarise the purpose, key findings and recommendations.]' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Introduction' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: '[Set out the background and objectives.]' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Findings' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: '[Present evidence, observations and analysis.]' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Recommendations' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: '[List practical next steps.]' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Conclusion' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: '[Summarise the main message.]' }] },
+      ] } },
+      '3': { title: 'Essay', content: { type: 'doc', content: [
+        { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: '[Essay title]' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Name: [Your name]  ·  Class: [Class]  ·  Date: [Date]' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Introduction' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: '[Introduce the topic, provide context and state your thesis.]' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Main argument' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: '[Develop your first point with evidence and explanation.]' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Further discussion' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: '[Develop another point and consider other perspectives.]' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Conclusion' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: '[Bring the argument together and restate your central insight.]' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'References' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: '[Add sources using the required citation style.]' }] },
+      ] } },
+      '4': { title: 'CV', content: { type: 'doc', content: [
+        { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: '[Your full name]' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: '[City] · [Phone] · [Email] · [Portfolio / LinkedIn]' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Profile' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: '[A concise summary of your skills, experience and goals.]' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Education' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: '[Institution] — [Qualification] — [Dates]' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Experience' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: '[Role / project] — [Organisation] — [Dates]' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: '[Describe measurable achievements and responsibilities.]' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Skills' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: '[Technical skills] · [Communication] · [Languages]' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Projects and achievements' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: '[Relevant projects, awards, volunteering or certifications.]' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'References' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Available on request.' }] },
+      ] } },
+      '5': { title: 'Meeting notes', content: { type: 'doc', content: [
+        { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Meeting notes' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Meeting: [Title]  ·  Date: [Date]  ·  Time: [Time]' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Attendees: [Names]' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Agenda' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: '[List the topics to cover.]' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Discussion' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: '[Capture key points and decisions.]' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Action items' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: '[Task] — [Owner] — [Due date]' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Next meeting' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: '[Date, time and location]' }] },
+      ] } },
+    }
+    const selected = templates[choice.trim()]
+    if (!selected) { alert('Choose a number from 1 to 5.'); return }
+    if (!window.confirm('Replace the current document with the ' + selected.title + ' template? Export your current work first if you need a separate copy.')) return
+    editor.commands.setContent(selected.content)
+    setTitle(selected.title)
+    setOpenMenu(null)
+  }
+
   const handleTitle = (value: string) => {
     setTitle(value)
     setSaveState('saving')
@@ -542,6 +627,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
         {[
           { name: 'File', items: [
             { label: 'New document', icon: Plus, action: createNewDocument },
+            { label: 'Use a document template', icon: FileText, action: insertTemplate },
             { label: 'Import Word document', icon: FileUp, action: () => importRef.current?.click() },
             { label: 'Download as Word (.docx)', icon: FileDown, action: () => exportDocx(editor.getJSON(), title).catch(() => alert('DOCX export failed.')) },
             { label: 'Print', icon: Printer, action: () => window.print() },
