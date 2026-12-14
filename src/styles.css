@@ -72,3 +72,21 @@ button{cursor:pointer}
 .visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 @media(max-width:760px){.writer-topbar{padding:0 10px;gap:8px}.writer-brand-group{min-width:0}.writer-brand-copy small,.writer-quiet-button span{display:none}.writer-document-title{gap:5px}.writer-document-title input{font-size:10px;max-width:145px}.writer-top-actions{gap:3px}.writer-export-button{padding:0 8px;font-size:9px}.writer-menu-row{padding:0 10px}.writer-toolbar{padding:5px 9px}.writer-workspace{padding:18px 0 30px}.writer-ruler{display:none}.paper-wrap{justify-content:flex-start;overflow-x:auto;padding:0 10px}.document-page{width:816px;min-height:1056px;padding:70px 72px}.writer-statusbar{padding:0 10px}}
 @media print{.writer-topbar,.writer-menu-row,.writer-toolbar,.writer-ruler,.writer-statusbar{display:none!important}.writer-shell{height:auto;min-height:0;overflow:visible;background:#fff}.writer-workspace{display:block;padding:0;overflow:visible}.paper-wrap{display:block}.document-page{width:auto;min-height:0;border:0;box-shadow:none;margin:0;padding:0}.writer-prose{min-height:0}}
+
+/* Docs-inspired Writer refinements */
+.writer-menu-wrap{position:relative;height:100%;display:flex;align-items:center}
+.writer-dropdown{position:absolute;top:34px;left:0;min-width:228px;padding:5px;background:#fff;border:1px solid #e2e5eb;border-radius:8px;box-shadow:0 8px 24px rgba(35,45,65,.16);z-index:12;display:grid}
+.writer-dropdown button{display:flex;align-items:center;gap:11px;padding:9px 11px;border:0;border-radius:5px;background:transparent;color:#394150;text-align:left;font-size:11px;white-space:nowrap}
+.writer-dropdown button:hover{background:#f1f4f9}
+.writer-outline{position:fixed;left:18px;top:175px;width:190px;padding:14px;background:#fff;border:1px solid #e4e7ec;border-radius:8px;box-shadow:0 3px 14px rgba(35,45,65,.06);z-index:1}
+.writer-outline strong{font-size:11px;color:#46536a}.writer-outline p{font-size:10px;line-height:1.5;color:#8993a2}
+.writer-menu-row{gap:2px}
+.writer-brand-mark{background:#e8f0fe;color:#4285f4;border-radius:5px}
+.writer-brand-copy strong{font-size:13px;letter-spacing:-.25px}
+.writer-export-button{background:#1a73e8;border-color:#1a73e8;border-radius:18px;padding:0 16px}
+.writer-export-button:hover{background:#1765cc}
+.writer-toolbar{border-radius:22px;margin:7px 14px 0;background:#edf2fa;border:0;min-height:42px;padding:4px 12px}
+.writer-shell{background:#f8f9fa}
+.document-page{box-shadow:0 1px 3px rgba(60,64,67,.18),0 1px 2px rgba(60,64,67,.1);border:0}
+.writer-topbar{border-bottom:0}
+@media(max-width:760px){.writer-outline{display:none}.writer-top-actions .writer-quiet-button span{display:none}.writer-menu-row{overflow:visible}.writer-dropdown{min-width:190px}.writer-toolbar{margin:5px 6px 0}}
