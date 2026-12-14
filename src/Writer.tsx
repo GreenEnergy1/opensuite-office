@@ -183,6 +183,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
     const timer = setTimeout(() => {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({ title, content: editor.getJSON(), updatedAt: Date.now() }))
+        setSaveState('saved')
       } catch {
         setSaveState('unsaved')
       }
