@@ -318,6 +318,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
   const [openMenu, setOpenMenu] = useState<string | null>(null)
   const [selectionToolbar, setSelectionToolbar] = useState<{ top: number; left: number } | null>(null)
   const [formatPainter, setFormatPainter] = useState<Record<string, unknown> | null>(null)
+  const [showTemplatePicker, setShowTemplatePicker] = useState(false)
   const [zoom, setZoom] = useState(100)
   const importRef = useRef<HTMLInputElement>(null)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -623,9 +624,13 @@ export default function Writer({ onBack }: { onBack: () => void }) {
     return () => window.removeEventListener('keydown', handleWriterShortcuts)
   }, [editor, formatPainter])
 
-  const insertTemplate = () => {
-    const choice = window.prompt('Choose a template:\n1. Letter\n2. Report\n3. Essay\n4. CV / Résumé\n5. Meeting notes', '1')
-    if (!choice) return
+  const insertTemplate = (choice?: string) => {
+    if (!choice) {
+      setShowTemplatePicker(true)
+      setOpenMenu(null)
+      return
+    }
+    const templates: Record<string, { title: string; content: JSONContent }> = {
     const templates: Record<string, { title: string; content: JSONContent }> = {
       '1': { title: 'Letter', content: { type: 'doc', content: [
         { type: 'paragraph', content: [{ type: 'text', text: '[Your name]' }] },
@@ -706,6 +711,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
     editor.commands.setContent(selected.content)
     setTitle(selected.title)
     setOpenMenu(null)
+    setShowTemplatePicker(false)
   }
 
   const handleTitle = (value: string) => {
@@ -927,6 +933,23 @@ export default function Writer({ onBack }: { onBack: () => void }) {
           </div>
         </div>
       </main>
+
+      {showTemplatePicker && <div className="writer-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setShowTemplatePicker(false) }}>
+        <section className="writer-template-dialog" role="dialog" aria-modal="true" aria-labelledby="writer-template-title">
+          <div className="writer-template-heading">
+            <div><strong id="writer-template-title">Start with a template</strong><p>Choose a structure and make it your own.</p></div>
+            <button type="button" aria-label="Close templates" onClick={() => setShowTemplatePicker(false)}>×</button>
+          </div>
+          <div className="writer-template-grid">
+            <button type="button" className="writer-template-card" onClick={() => insertTemplate('1')}><span className="writer-template-icon"><FileText size={19}/></span><strong>Letter</strong><small>Formal and personal correspondence</small></button>
+            <button type="button" className="writer-template-card" onClick={() => insertTemplate('2')}><span className="writer-template-icon"><FileText size={19}/></span><strong>Report</strong><small>Summary, findings and recommendations</small></button>
+            <button type="button" className="writer-template-card" onClick={() => insertTemplate('3')}><span className="writer-template-icon"><FileText size={19}/></span><strong>Essay</strong><small>Academic structure with references</small></button>
+            <button type="button" className="writer-template-card" onClick={() => insertTemplate('4')}><span className="writer-template-icon"><FileText size={19}/></span><strong>CV / Résumé</strong><small>Profile, education, experience and skills</small></button>
+            <button type="button" className="writer-template-card" onClick={() => insertTemplate('5')}><span className="writer-template-icon"><FileText size={19}/></span><strong>Meeting notes</strong><small>Agenda, decisions and action items</small></button>
+          </div>
+          <p className="writer-template-footnote">Choosing a template replaces the current document. Export your work first if you need to keep a separate copy.</p>
+        </section>
+      </div>}
 
       <footer className="writer-statusbar">
         <span>{wordCount.toLocaleString()} words</span><span className="status-separator">·</span><span>{pageCount} {pageCount === 1 ? 'page' : 'pages'}</span><span className="status-separator">·</span><span>English (US)</span><span className="status-spacer" /><span>{zoom}%</span><span className="status-separator">·</span><span>Page layout</span>
