@@ -631,7 +631,6 @@ export default function Writer({ onBack }: { onBack: () => void }) {
       return
     }
     const templates: Record<string, { title: string; content: JSONContent }> = {
-    const templates: Record<string, { title: string; content: JSONContent }> = {
       '1': { title: 'Letter', content: { type: 'doc', content: [
         { type: 'paragraph', content: [{ type: 'text', text: '[Your name]' }] },
         { type: 'paragraph', content: [{ type: 'text', text: '[Your address] · [Email] · [Phone]' }] },
