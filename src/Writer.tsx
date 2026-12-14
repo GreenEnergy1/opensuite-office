@@ -6,6 +6,9 @@ import Placeholder from '@tiptap/extension-placeholder'
 import TextAlign from '@tiptap/extension-text-align'
 import Highlight from '@tiptap/extension-highlight'
 import TableKit from '@tiptap/extension-table'
+import Image from '@tiptap/extension-image'
+import Link from '@tiptap/extension-link'
+import UnderlineExtension from '@tiptap/extension-underline'
 import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowLeft, Bold, Check,
   ChevronDown, Code, Download, FileDown, FileUp, Highlighter, ImagePlus,
@@ -117,6 +120,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
   const [title, setTitle] = useState(initial.title)
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'unsaved'>('saved')
   const [wordCount, setWordCount] = useState(0)
+  const titleRef = useRef(title)
   const [showInsert, setShowInsert] = useState(false)
   const importRef = useRef<HTMLInputElement>(null)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -124,6 +128,9 @@ export default function Writer({ onBack }: { onBack: () => void }) {
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ link: false, underline: false }),
+      Link.configure({ openOnClick: false }),
+      UnderlineExtension,
+      Image.configure({ allowBase64: true }),
       Placeholder.configure({ placeholder: 'Start writing your document…' }),
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
       Highlight,
@@ -143,7 +150,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
       if (saveTimer.current) clearTimeout(saveTimer.current)
       saveTimer.current = setTimeout(() => {
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify({ title, content: current.getJSON(), updatedAt: Date.now() }))
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ title: titleRef.current, content: current.getJSON(), updatedAt: Date.now() }))
           setSaveState('saved')
         } catch {
           setSaveState('unsaved')
@@ -156,6 +163,8 @@ export default function Writer({ onBack }: { onBack: () => void }) {
     if (!editor) return
     setWordCount(editor.getText().trim().split(/\s+/).filter(Boolean).length)
   }, [editor])
+
+  useEffect(() => { titleRef.current = title }, [title])
 
   useEffect(() => {
     if (!editor) return
@@ -180,8 +189,8 @@ export default function Writer({ onBack }: { onBack: () => void }) {
   const handleImport = async (file?: File) => {
     if (!file || !editor) return
     try {
-      const mammoth = await import('mammoth/mammoth.browser')
-      const convert = (mammoth as unknown as { default?: { convertToHtml: (input: { arrayBuffer: ArrayBuffer }) => Promise<{ value: string }> }; convertToHtml?: (input: { arrayBuffer: ArrayBuffer }) => Promise<{ value: string }> })
+      const mammoth = await import('mammoth')
+      const convert = mammoth as unknown as { default?: { convertToHtml: (input: { arrayBuffer: ArrayBuffer }) => Promise<{ value: string }> }; convertToHtml?: (input: { arrayBuffer: ArrayBuffer }) => Promise<{ value: string }> }
       const converter = convert.default?.convertToHtml ?? convert.convertToHtml
       if (!converter) throw new Error('DOCX importer could not be loaded.')
       const result = await converter({ arrayBuffer: await file.arrayBuffer() })
