@@ -217,7 +217,6 @@ export default function Writer({ onBack }: { onBack: () => void }) {
   const titleRef = useRef(title)
   const [openMenu, setOpenMenu] = useState<string | null>(null)
   const [zoom, setZoom] = useState(100)
-  const [showPageOutline, setShowPageOutline] = useState(false)
   const importRef = useRef<HTMLInputElement>(null)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
