@@ -324,7 +324,6 @@ export default function Writer({ onBack }: { onBack: () => void }) {
   const canvasRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef(title)
   const [openMenu, setOpenMenu] = useState<string | null>(null)
-  const [selectionToolbar, setSelectionToolbar] = useState<{ top: number; left: number } | null>(null)
   const [formatPainter, setFormatPainter] = useState<Record<string, unknown> | null>(null)
   const [showTemplatePicker, setShowTemplatePicker] = useState(false)
   const [zoom, setZoom] = useState(100)
@@ -361,20 +360,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
     setWordCount(editor.getText().trim().split(/\s+/).filter(Boolean).length)
   }, [editor])
 
-  useEffect(() => {
-    if (!editor) return
-    const updateSelectionToolbar = () => {
-      const { from, to, empty } = editor.state.selection
-      if (empty || !editor.isFocused) { setSelectionToolbar(null); return }
-      const start = editor.view.coordsAtPos(from)
-      const end = editor.view.coordsAtPos(to)
-      setSelectionToolbar({ top: Math.max(8, start.top - 48), left: Math.max(8, (start.left + end.left) / 2) })
-    }
-    editor.on('selectionUpdate', updateSelectionToolbar)
-    editor.on('focus', updateSelectionToolbar)
-    editor.on('blur', () => setSelectionToolbar(null))
-    return () => { editor.off('selectionUpdate', updateSelectionToolbar); editor.off('focus', updateSelectionToolbar) }
-  }, [editor])
+
 
   const pageLayout = useMemo(() => makePageLayout(pageSettings), [pageSettings])
 
