@@ -815,82 +815,31 @@ export default function Writer({ onBack }: { onBack: () => void }) {
         <button title={formatPainter ? 'Apply copied formatting to selection' : 'Copy text formatting'} className={formatPainter ? 'is-active' : ''} onClick={formatPainter ? applyTextFormat : copyTextFormat}><Clipboard size={14}/></button>
       </div>}
 
-      <div className="writer-toolbar" role="toolbar" aria-label="Text formatting">
-        <ToolButton label="Undo" disabled={!editor.can().undo()} onClick={() => run(() => editor.chain().focus().undo().run())}><Undo2 size={16} /></ToolButton>
-        <ToolButton label="Redo" disabled={!editor.can().redo()} onClick={() => run(() => editor.chain().focus().redo().run())}><Redo2 size={16} /></ToolButton>
+      <div className="writer-toolbar writer-toolbar-compact" role="toolbar" aria-label="Quick formatting">
+        <ToolButton label="Undo" disabled={!editor.can().undo()} onClick={() => editor.chain().focus().undo().run()}><Undo2 size={16} /></ToolButton>
+        <ToolButton label="Redo" disabled={!editor.can().redo()} onClick={() => editor.chain().focus().redo().run()}><Redo2 size={16} /></ToolButton>
         <span className="toolbar-divider" />
-        <select className="format-select" aria-label="Text style" value={editor.isActive('heading', { level: 1 }) ? 'h1' : editor.isActive('heading', { level: 2 }) ? 'h2' : editor.isActive('heading', { level: 3 }) ? 'h3' : 'p'} onChange={event => {
-          const value = event.target.value
-          if (value === 'p') editor.chain().focus().setParagraph().run()
-          else editor.chain().focus().toggleHeading({ level: Number(value.slice(1)) as 1 | 2 | 3 }).run()
-        }}>
-          <option value="p">Normal text</option><option value="h1">Heading 1</option><option value="h2">Heading 2</option><option value="h3">Heading 3</option>
+        <select className="format-select writer-style-select" aria-label="Paragraph style" value={editor.isActive('heading', { level: 1 }) ? 'h1' : editor.isActive('heading', { level: 2 }) ? 'h2' : editor.isActive('heading', { level: 3 }) ? 'h3' : 'p'} onChange={event => event.target.value === 'p' ? editor.chain().focus().setParagraph().run() : editor.chain().focus().toggleHeading({ level: Number(event.target.value.slice(1)) as 1 | 2 | 3 }).run()}>
+          <option value="p">Normal text</option><option value="h1">Title</option><option value="h2">Heading</option><option value="h3">Subheading</option>
         </select>
-        <span className="toolbar-divider" />
-        <select className="format-select font-family-select" aria-label="Font family" defaultValue="Arial" onChange={event => editor.chain().focus().setMark('fontFamily', { fontFamily: event.target.value }).run()}>
-          <option value="Arial">Arial</option><option value="Georgia">Georgia</option><option value="Times New Roman">Times New Roman</option><option value="Verdana">Verdana</option><option value="Courier New">Courier New</option><option value="Trebuchet MS">Trebuchet MS</option>
-        </select>
-        <select className="format-select font-size-select" aria-label="Font size" defaultValue="11pt" onChange={event => editor.chain().focus().setMark('fontSize', { fontSize: event.target.value }).run()}>
+        <select className="format-select writer-size-select" aria-label="Font size" defaultValue="11pt" onChange={event => editor.chain().focus().setMark('fontSize', { fontSize: event.target.value }).run()}>
           {['8pt','9pt','10pt','11pt','12pt','14pt','16pt','18pt','20pt','24pt','28pt','32pt','36pt','48pt','72pt'].map(size => <option key={size} value={size}>{size}</option>)}
         </select>
-        <label className="color-control" title="Text colour"><span>A</span><input aria-label="Text colour" type="color" defaultValue="#202124" onChange={event => editor.chain().focus().setMark('textColor', { color: event.target.value }).run()} /></label>
-        <select className="format-select spacing-select" aria-label="Paragraph spacing" defaultValue="11pt" onChange={event => editor.chain().focus().updateAttributes(editor.isActive('heading') ? 'heading' : 'paragraph', { paragraphSpacing: event.target.value }).run()}>
-          <option value="4pt">Tight spacing</option><option value="8pt">Compact spacing</option><option value="11pt">Normal spacing</option><option value="18pt">Relaxed spacing</option><option value="24pt">Wide spacing</option>
+        <span className="toolbar-divider" />
+        <ToolButton label="Bold" active={editor.isActive('bold')} onClick={() => editor.chain().focus().toggleBold().run()}><Bold size={16} /></ToolButton>
+        <ToolButton label="Italic" active={editor.isActive('italic')} onClick={() => editor.chain().focus().toggleItalic().run()}><Italic size={16} /></ToolButton>
+        <ToolButton label="Underline" active={editor.isActive('underline')} onClick={() => editor.chain().focus().toggleUnderline().run()}><Underline size={16} /></ToolButton>
+        <label className="writer-quick-color" title="Text colour"><span>A</span><input aria-label="Text colour" type="color" defaultValue="#202124" onChange={event => editor.chain().focus().setMark('textColor', { color: event.target.value }).run()} /></label>
+        <span className="toolbar-divider" />
+        <ToolButton label="Bulleted list" active={editor.isActive('bulletList')} onClick={() => editor.chain().focus().toggleBulletList().run()}><List size={16} /></ToolButton>
+        <ToolButton label="Numbered list" active={editor.isActive('orderedList')} onClick={() => editor.chain().focus().toggleOrderedList().run()}><ListOrdered size={16} /></ToolButton>
+        <select className="format-select writer-align-select" aria-label="Text alignment" value={editor.getAttributes(editor.isActive('heading') ? 'heading' : 'paragraph').textAlign || 'left'} onChange={event => editor.chain().focus().setTextAlign(event.target.value).run()}>
+          <option value="left">Align left</option><option value="center">Center</option><option value="right">Right</option><option value="justify">Justify</option>
         </select>
-        <span className="toolbar-divider" />
-        <ToolButton label="Bold" active={editor.isActive('bold')} onClick={() => run(() => editor.chain().focus().toggleBold().run())}><Bold size={16} /></ToolButton>
-        <ToolButton label="Italic" active={editor.isActive('italic')} onClick={() => run(() => editor.chain().focus().toggleItalic().run())}><Italic size={16} /></ToolButton>
-        <ToolButton label="Underline" active={editor.isActive('underline')} onClick={() => run(() => editor.chain().focus().toggleUnderline().run())}><Underline size={16} /></ToolButton>
-        <ToolButton label="Strikethrough" active={editor.isActive('strike')} onClick={() => run(() => editor.chain().focus().toggleStrike().run())}><Strikethrough size={16} /></ToolButton>
-        <ToolButton label="Highlight" active={editor.isActive('highlight')} onClick={() => run(() => editor.chain().focus().toggleHighlight().run())}><Highlighter size={16} /></ToolButton>
-        <span className="toolbar-divider" />
-        <ToolButton label="Align left" active={editor.isActive({ textAlign: 'left' })} onClick={() => run(() => editor.chain().focus().setTextAlign('left').run())}><AlignLeft size={16} /></ToolButton>
-        <ToolButton label="Align center" active={editor.isActive({ textAlign: 'center' })} onClick={() => run(() => editor.chain().focus().setTextAlign('center').run())}><AlignCenter size={16} /></ToolButton>
-        <ToolButton label="Align right" active={editor.isActive({ textAlign: 'right' })} onClick={() => run(() => editor.chain().focus().setTextAlign('right').run())}><AlignRight size={16} /></ToolButton>
-        <ToolButton label="Justify" active={editor.isActive({ textAlign: 'justify' })} onClick={() => run(() => editor.chain().focus().setTextAlign('justify').run())}><AlignJustify size={16} /></ToolButton>
-        <span className="toolbar-divider" />
-        <ToolButton label="Bulleted list" active={editor.isActive('bulletList')} onClick={() => run(() => editor.chain().focus().toggleBulletList().run())}><List size={16} /></ToolButton>
-        <ToolButton label="Numbered list" active={editor.isActive('orderedList')} onClick={() => run(() => editor.chain().focus().toggleOrderedList().run())}><ListOrdered size={16} /></ToolButton>
-        <select
-          className="format-select spacing-select"
-          aria-label="List marker style"
-          title="List marker style"
-          disabled={!editor.isActive('bulletList') && !editor.isActive('orderedList')}
-          value={editor.isActive('bulletList')
-            ? (editor.getAttributes('bulletList').listStyleType || 'disc')
-            : (editor.getAttributes('orderedList').listStyleType || 'decimal')}
-          onChange={event => {
-            const listType = editor.isActive('bulletList') ? 'bulletList' : 'orderedList'
-            editor.chain().focus().updateAttributes(listType, { listStyleType: event.target.value }).run()
-          }}
-        >
-          <option value="disc">• Bullets</option><option value="circle">○ Bullets</option><option value="square">▪ Bullets</option>
-          <option value="decimal">1, 2, 3</option><option value="lower-alpha">a, b, c</option><option value="upper-alpha">A, B, C</option>
-          <option value="lower-roman">i, ii, iii</option><option value="upper-roman">I, II, III</option>
-        </select>
-        <ToolButton label="Decrease list indent" disabled={!editor.isActive('listItem')} onClick={() => run(() => editor.chain().focus().liftListItem('listItem').run())}><ChevronDown size={16} /></ToolButton>
-        <ToolButton label="Increase list indent" disabled={!editor.isActive('listItem')} onClick={() => run(() => editor.chain().focus().sinkListItem('listItem').run())}><ChevronDown size={16} style={{ transform: 'rotate(-90deg)' }} /></ToolButton>
-        <ToolButton label="Insert page break" onClick={() => run(() => editor.chain().focus().insertContent({ type: "pageBreak" }).run())}><FileText size={16} /></ToolButton>
-        <ToolButton label="Insert table" onClick={() => run(() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run())}><Table2 size={16} /></ToolButton>
-        <ToolButton label="Add table row" disabled={!editor.isActive('table')} onClick={() => run(() => editor.chain().focus().addRowAfter().run())}><Plus size={15}/></ToolButton>
-        <ToolButton label="Add table column" disabled={!editor.isActive('table')} onClick={() => run(() => editor.chain().focus().addColumnAfter().run())}><Plus size={15} /></ToolButton>
-        <ToolButton label="Delete table" disabled={!editor.isActive('table')} onClick={() => run(() => editor.chain().focus().deleteTable().run())}><Table2 size={15}/></ToolButton>
-        <ToolButton label="Delete row" disabled={!editor.isActive('table')} onClick={() => run(() => editor.chain().focus().deleteRow().run())}><Table2 size={15}/></ToolButton>
-        <ToolButton label="Delete column" disabled={!editor.isActive('table')} onClick={() => run(() => editor.chain().focus().deleteColumn().run())}><Table2 size={15}/></ToolButton>
-        <ToolButton label="Merge cells" disabled={!editor.isActive('table')} onClick={() => run(() => editor.chain().focus().mergeCells().run())}><Table2 size={15}/></ToolButton>
-        <ToolButton label="Split cell" disabled={!editor.isActive('table')} onClick={() => run(() => editor.chain().focus().splitCell().run())}><Table2 size={15}/></ToolButton>
-        <ToolButton label="Toggle header row" disabled={!editor.isActive('table')} onClick={() => run(() => editor.chain().focus().toggleHeaderRow().run())}><Table2 size={15}/></ToolButton>
-        <span className="toolbar-divider" />
-        <select className="format-select" aria-label="Selected image width" disabled={!editor.isActive('image')} value={editor.getAttributes('image').width || '100%'} onChange={event => setSelectedImageLayout({ width: event.target.value })}><option value="25%">Image 25%</option><option value="50%">Image 50%</option><option value="75%">Image 75%</option><option value="100%">Image 100%</option></select>
-        <select className="format-select" aria-label="Image alignment" disabled={!editor.isActive('image')} value={editor.getAttributes('image').alignment || 'center'} onChange={event => setSelectedImageLayout({ alignment: event.target.value })}><option value="left">Float left</option><option value="center">Center</option><option value="right">Float right</option></select>
-        <ToolButton label="Add image caption" disabled={!editor.isActive('image')} onClick={addImageCaption}><FileText size={15}/></ToolButton>
-        <ToolButton label="Add link" active={editor.isActive('link')} onClick={() => {
-          const href = window.prompt('Enter a link URL')
-          if (href) editor.chain().focus().setLink({ href }).run()
-        }}><Link2 size={16} /></ToolButton>
-        <ToolButton label="Clear formatting" onClick={() => run(() => editor.chain().focus().unsetAllMarks().clearNodes().run())}><Code size={16} /></ToolButton>
         <div className="toolbar-fill" />
-        <button className="more-tools" title="More tools" onClick={() => setOpenMenu(openMenu === "Insert" ? null : "Insert")}><MoreHorizontal size={18} /></button>
+        <button className="writer-toolbar-action" onClick={() => { setShowNavigation(true); setNavigationTab('find') }} title="Find and replace"><Search size={16}/> Find</button>
+        <button className="writer-toolbar-action" onClick={() => setOpenMenu(openMenu === 'Insert' ? null : 'Insert')} title="Insert content"><Plus size={16}/> Insert</button>
+        <button className="writer-toolbar-action" onClick={() => setOpenMenu(openMenu === 'Format' ? null : 'Format')} title="More formatting">Format <ChevronDown size={13}/></button>
       </div>
 
       <main className="writer-workspace">
