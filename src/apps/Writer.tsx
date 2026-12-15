@@ -14,13 +14,14 @@ import UnderlineExtension from '@tiptap/extension-underline'
 import { Button } from '@astryxdesign/core/Button'
 import { Pagination } from 'tiptap-a4-pagination'
 import { importDocx } from './writer/import/importDocx'
+import './writer/writer-rebuild.css'
 import 'tiptap-a4-pagination/styles.css'
 import {
   ArrowLeft, Bold, Check,
   ChevronDown, Code, Download, FileUp, Highlighter, ImagePlus, Italic, Link2,
   List, ListOrdered, Printer, FileText, Redo2, Save,
   Table2, Underline, Undo2, Plus, FileDown, Search, MessageSquare,
-  Share2, ZoomIn, ZoomOut, Scissors, Copy, Clipboard
+  ZoomIn, ZoomOut, Scissors, Copy, Clipboard
 } from 'lucide-react'
 
 const STORAGE_KEY = 'opensuite.writer.document.v1'
@@ -315,7 +316,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
   const [wordCount, setWordCount] = useState(0)
   const [pageCount, setPageCount] = useState(1)
   const [pageSettings, setPageSettings] = useState<PageSettings>(readPageSettings)
-  const [showNavigation, setShowNavigation] = useState(false)
+  const [showNavigation, setShowNavigation] = useState(true)
   const [navigationTab, setNavigationTab] = useState<'outline' | 'bookmarks' | 'pages' | 'find'>('outline')
   const [findQuery, setFindQuery] = useState('')
   const [replaceQuery, setReplaceQuery] = useState('')
@@ -731,9 +732,8 @@ export default function Writer({ onBack }: { onBack: () => void }) {
           <span className={`save-indicator ${saveState}`}>{saveState === 'saved' ? <Check size={12} /> : <Save size={12} />}{saveState === 'saved' ? 'Saved locally' : saveState === 'saving' ? 'Saving…' : 'Not saved'}</span>
         </div>
         <div className="writer-top-actions">
-          <button className="writer-quiet-button" title="Comments are planned for a future collaboration release" onClick={() => alert("Comments will arrive with cloud collaboration. This version saves locally in your browser.")}><MessageSquare size={15} /><span>Comments</span></button>
-          <button className="writer-quiet-button" title="Sharing requires an account and cloud storage" onClick={() => alert("Online sharing is not connected yet. Your document is currently stored only in this browser.")}><Share2 size={15} /><span>Share</span></button>
-          <button className="writer-quiet-button" onClick={() => window.print()}><Printer size={15} /><span>Print</span></button>
+          <span className="writer-local-status" title="Documents are saved in this browser only">Local only</span>
+          <button className="writer-quiet-button" onClick={() => window.print()} title="Print document"><Printer size={15} /><span>Print</span></button>
           <Button className="writer-export-button apple-export-button" label="Export DOCX" variant="primary" size="md" icon={<Download size={15} />} onClick={() => exportDocx(editor.getJSON(), title).catch(error => { console.error(error); alert('DOCX export failed.') })} />
         </div>
       </header>
@@ -881,7 +881,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
           <div className="writer-nav-head"><strong>Navigation</strong><button onClick={() => setShowNavigation(false)} aria-label="Close navigation">×</button></div>
           <div className="writer-nav-tabs">
             <button className={navigationTab === 'outline' ? 'active' : ''} onClick={() => setNavigationTab('outline')}>Outline</button>
-            <button className={navigationTab === 'bookmarks' ? 'active' : ''} onClick={() => setNavigationTab('bookmarks')}>Marks</button>
+            <button className={navigationTab === 'bookmarks' ? 'active' : ''} onClick={() => setNavigationTab('bookmarks')}>Bookmarks</button>
             <button className={navigationTab === 'pages' ? 'active' : ''} onClick={() => setNavigationTab('pages')}>Page setup</button>
             <button className={navigationTab === 'find' ? 'active' : ''} onClick={() => setNavigationTab('find')}>Find</button>
           </div>
