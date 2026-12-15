@@ -68,7 +68,12 @@ export async function importDocx(file: File): Promise<DocxImportResult> {
 
     const element = document.createElement(node.tagName.toLowerCase())
     const computed = window.getComputedStyle(node)
-    for (const property of safeStyles) {
+    const computedProperties = new Set(safeStyles)
+    if (!['TABLE', 'TD', 'TH'].includes(node.tagName)) {
+      computedProperties.delete('width')
+      computedProperties.delete('height')
+    }
+    for (const property of computedProperties) {
       const value = computed.getPropertyValue(property)
       if (value && value !== 'normal' && value !== 'none' && value !== 'auto' && value !== 'rgba(0, 0, 0, 0)') {
         element.style.setProperty(property, value)
