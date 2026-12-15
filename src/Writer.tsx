@@ -15,10 +15,10 @@ import { Button } from '@astryxdesign/core/Button'
 import { Pagination } from 'tiptap-a4-pagination'
 import 'tiptap-a4-pagination/styles.css'
 import {
-  AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowLeft, Bold, Check,
+  ArrowLeft, Bold, Check,
   ChevronDown, Code, Download, FileUp, Highlighter, ImagePlus, Italic, Link2,
-  List, ListOrdered, MoreHorizontal, Printer, FileText, Redo2, Save,
-  Strikethrough, Table2, Underline, Undo2, Plus, FileDown, Search, MessageSquare,
+  List, ListOrdered, Printer, FileText, Redo2, Save,
+  Table2, Underline, Undo2, Plus, FileDown, Search, MessageSquare,
   Share2, ZoomIn, ZoomOut, Scissors, Copy, Clipboard
 } from 'lucide-react'
 
@@ -435,10 +435,6 @@ export default function Writer({ onBack }: { onBack: () => void }) {
     if (saveTimer.current) clearTimeout(saveTimer.current)
   }, [])
 
-  const run = (action: () => void) => {
-    if (editor) action()
-  }
-
   const handleImport = async (file?: File) => {
     if (!file || !editor) return
     try {
@@ -463,17 +459,6 @@ export default function Writer({ onBack }: { onBack: () => void }) {
       if (typeof reader.result === 'string') editor.chain().focus().setImage({ src: reader.result, alt: file.name }).run()
     }
     reader.readAsDataURL(file)
-  }
-
-  const setSelectedImageLayout = (patch: { width?: string; alignment?: string }) => {
-    if (editor.isActive('image')) editor.chain().focus().updateAttributes('image', patch).run()
-  }
-
-  const addImageCaption = () => {
-    if (!editor.isActive('image')) { alert('Select an image first.'); return }
-    const caption = window.prompt('Image caption')
-    if (caption === null) return
-    editor.chain().focus().updateAttributes('image', { caption: caption.trim() }).run()
   }
 
   const saveNow = () => {
