@@ -9,6 +9,7 @@ import '@astryxdesign/core/astryx.css'
 import '@astryxdesign/theme-neutral/theme.css'
 import './styles.css'
 import './apple.css'
+import './apps/apps.css'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
