@@ -445,11 +445,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
       setTitle(file.name.replace(/\\.docx$/i, '') || DEFAULT_TITLE)
       setSaveState('saving')
       saveNow()
-      const details = [
-        `Imported ${result.images} image(s) and ${result.tables} table(s).`,
-        ...result.warnings,
-      ]
-      window.alert(details.join('\\n\\n'))
+      if (result.warnings.length) window.alert(result.warnings.join('\\n\\n'))
     } catch (error) {
       console.error('DOCX import failed:', error)
       window.alert(error instanceof Error ? `Could not import this Word document: ${error.message}` : 'Could not import this Word document.')
