@@ -13,6 +13,7 @@ import Link from '@tiptap/extension-link'
 import UnderlineExtension from '@tiptap/extension-underline'
 import { Button } from '@astryxdesign/core/Button'
 import { Pagination } from 'tiptap-a4-pagination'
+import { importDocx } from './writer/import/importDocx'
 import 'tiptap-a4-pagination/styles.css'
 import {
   ArrowLeft, Bold, Check,
@@ -438,18 +439,22 @@ export default function Writer({ onBack }: { onBack: () => void }) {
   const handleImport = async (file?: File) => {
     if (!file || !editor) return
     try {
-      const mammothModule = await import('mammoth/mammoth.browser')
-      const converter = mammothModule.default.convertToHtml
-      if (!converter) throw new Error('DOCX importer could not be loaded.')
-      const result = await converter({ arrayBuffer: await file.arrayBuffer() })
-      editor.commands.setContent(result.value)
-      setTitle(file.name.replace(/\.docx$/i, '') || DEFAULT_TITLE)
-      setSaveState('saved')
+      const result = await importDocx(file)
+      editor.commands.setContent(result.html)
+      setTitle(file.name.replace(/\\.docx$/i, '') || DEFAULT_TITLE)
+      setSaveState('saving')
+      saveNow()
+      const details = [
+        `Imported ${result.images} image(s) and ${result.tables} table(s).`,
+        ...result.warnings,
+      ]
+      window.alert(details.join('\\n\\n'))
     } catch (error) {
-      console.error(error)
-      alert('Could not import this Word document. Try a standard .docx file.')
+      console.error('DOCX import failed:', error)
+      window.alert(error instanceof Error ? `Could not import this Word document: ${error.message}` : 'Could not import this Word document.')
+    } finally {
+      if (importRef.current) importRef.current.value = ''
     }
-    if (importRef.current) importRef.current.value = ''
   }
 
   const handleImage = (file?: File) => {
