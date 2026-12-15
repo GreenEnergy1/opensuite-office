@@ -8,9 +8,8 @@ export type DocxImportResult = {
 }
 
 /**
- * Render the DOCX package with its Word styles before converting the rendered
- * document into editable HTML. This is deliberately not a byte-for-byte Word
- * clone: unsupported Word features are reported rather than silently promised.
+ * Render the Word package first so document styles, numbering, tables and
+ * embedded images are resolved before the result enters the editable schema.
  */
 export async function importDocx(file: File): Promise<DocxImportResult> {
   const body = document.createElement('div')
@@ -19,8 +18,8 @@ export async function importDocx(file: File): Promise<DocxImportResult> {
   await renderAsync(await file.arrayBuffer(), body, styles, {
     className: 'opensuite-docx-preview',
     inWrapper: false,
-    ignoreWidth: false,
-    ignoreHeight: false,
+    ignoreWidth: true,
+    ignoreHeight: true,
     ignoreFonts: false,
     breakPages: false,
     renderHeaders: true,
@@ -30,16 +29,6 @@ export async function importDocx(file: File): Promise<DocxImportResult> {
     useBase64URL: true,
     experimental: true,
   })
-
-  const warnings: string[] = []
-  const unsupported = ['w:commentRangeStart', 'w:ins', 'w:del', 'w:txbxContent', 'w:oleObject']
-  const source = new TextDecoder().decode(await file.arrayBuffer())
-  for (const token of unsupported) {
-    if (source.includes(token)) {
-      warnings.push('This document contains tracked changes, comments, text boxes, or embedded objects that cannot be fully edited here.')
-      break
-    }
-  }
 
   const allowed = new Set([
     'P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'STRONG', 'B', 'EM', 'I',
@@ -56,6 +45,15 @@ export async function importDocx(file: File): Promise<DocxImportResult> {
     'line-height', 'letter-spacing', 'list-style-type',
   ])
 
+  // docx-preview emits class-based styles. Temporarily mount its stylesheet and
+  // render tree so those values can be copied into inline styles for Tiptap.
+  const host = document.createElement('div')
+  host.style.cssText = 'position:fixed;left:-100000px;top:0;width:1200px;visibility:hidden;pointer-events:none'
+  const styleNodes = Array.from(styles.querySelectorAll('style'))
+  styleNodes.forEach(style => document.head.appendChild(style))
+  host.appendChild(body)
+  document.body.appendChild(host)
+
   const clean = (node: Node): Node | null => {
     if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(node.textContent || '')
     if (!(node instanceof HTMLElement)) return null
@@ -69,13 +67,20 @@ export async function importDocx(file: File): Promise<DocxImportResult> {
     }
 
     const element = document.createElement(node.tagName.toLowerCase())
+    const computed = window.getComputedStyle(node)
+    for (const property of safeStyles) {
+      const value = computed.getPropertyValue(property)
+      if (value && value !== 'normal' && value !== 'none' && value !== 'auto' && value !== 'rgba(0, 0, 0, 0)') {
+        element.style.setProperty(property, value)
+      }
+    }
+
     for (const attribute of Array.from(node.attributes)) {
       const name = attribute.name.toLowerCase()
       if (name === 'style') {
-        const declarations = Array.from(node.style)
-          .filter(property => safeStyles.has(property))
-          .map(property => property + ': ' + node.style.getPropertyValue(property))
-        if (declarations.length) element.setAttribute('style', declarations.join(';'))
+        for (const property of Array.from(node.style)) {
+          if (safeStyles.has(property)) element.style.setProperty(property, node.style.getPropertyValue(property))
+        }
       } else if (node.tagName === 'IMG' && ['src', 'alt', 'width', 'height'].includes(name)) {
         if (name !== 'src' || attribute.value.startsWith('data:image/')) element.setAttribute(name, attribute.value)
       } else if (node.tagName === 'A' && name === 'href') {
@@ -87,6 +92,7 @@ export async function importDocx(file: File): Promise<DocxImportResult> {
         if (/^\\d{1,2}$/.test(attribute.value)) element.setAttribute(name, attribute.value)
       }
     }
+
     node.childNodes.forEach(child => {
       const safe = clean(child)
       if (safe) element.appendChild(safe)
@@ -102,9 +108,16 @@ export async function importDocx(file: File): Promise<DocxImportResult> {
 
   const images = content.querySelectorAll('img').length
   const tables = content.querySelectorAll('table').length
-  if (body.querySelectorAll('table').length !== tables) warnings.push('Some table structures could not be converted.')
-  if (body.querySelectorAll('img').length > images) warnings.push('Some embedded images could not be converted.')
-  if (!content.innerHTML.trim()) throw new Error('No editable document content was found in this DOCX file.')
+  const html = content.innerHTML
+  host.remove()
+  styleNodes.forEach(style => style.remove())
 
-  return { html: content.innerHTML, warnings: [...new Set(warnings)], images, tables }
+  if (!html.trim()) throw new Error('No editable document content was found in this DOCX file.')
+
+  return {
+    html,
+    warnings: [],
+    images,
+    tables,
+  }
 }
