@@ -13,13 +13,15 @@ import Link from '@tiptap/extension-link'
 import UnderlineExtension from '@tiptap/extension-underline'
 import { Button } from '@astryxdesign/core/Button'
 import { Pagination } from 'tiptap-a4-pagination'
+import { importDocx } from './writer/import/importDocx'
+import './writer/writer-rebuild.css'
 import 'tiptap-a4-pagination/styles.css'
 import {
   ArrowLeft, Bold, Check,
   ChevronDown, Code, Download, FileUp, Highlighter, ImagePlus, Italic, Link2,
   List, ListOrdered, Printer, FileText, Redo2, Save,
   Table2, Underline, Undo2, Plus, FileDown, Search, MessageSquare,
-  Share2, ZoomIn, ZoomOut, Scissors, Copy, Clipboard
+  ZoomIn, ZoomOut, Scissors, Copy, Clipboard
 } from 'lucide-react'
 
 const STORAGE_KEY = 'opensuite.writer.document.v1'
@@ -322,7 +324,6 @@ export default function Writer({ onBack }: { onBack: () => void }) {
   const canvasRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef(title)
   const [openMenu, setOpenMenu] = useState<string | null>(null)
-  const [selectionToolbar, setSelectionToolbar] = useState<{ top: number; left: number } | null>(null)
   const [formatPainter, setFormatPainter] = useState<Record<string, unknown> | null>(null)
   const [showTemplatePicker, setShowTemplatePicker] = useState(false)
   const [zoom, setZoom] = useState(100)
@@ -359,20 +360,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
     setWordCount(editor.getText().trim().split(/\s+/).filter(Boolean).length)
   }, [editor])
 
-  useEffect(() => {
-    if (!editor) return
-    const updateSelectionToolbar = () => {
-      const { from, to, empty } = editor.state.selection
-      if (empty || !editor.isFocused) { setSelectionToolbar(null); return }
-      const start = editor.view.coordsAtPos(from)
-      const end = editor.view.coordsAtPos(to)
-      setSelectionToolbar({ top: Math.max(8, start.top - 48), left: Math.max(8, (start.left + end.left) / 2) })
-    }
-    editor.on('selectionUpdate', updateSelectionToolbar)
-    editor.on('focus', updateSelectionToolbar)
-    editor.on('blur', () => setSelectionToolbar(null))
-    return () => { editor.off('selectionUpdate', updateSelectionToolbar); editor.off('focus', updateSelectionToolbar) }
-  }, [editor])
+
 
   const pageLayout = useMemo(() => makePageLayout(pageSettings), [pageSettings])
 
@@ -438,18 +426,18 @@ export default function Writer({ onBack }: { onBack: () => void }) {
   const handleImport = async (file?: File) => {
     if (!file || !editor) return
     try {
-      const mammothModule = await import('mammoth/mammoth.browser')
-      const converter = mammothModule.default.convertToHtml
-      if (!converter) throw new Error('DOCX importer could not be loaded.')
-      const result = await converter({ arrayBuffer: await file.arrayBuffer() })
-      editor.commands.setContent(result.value)
-      setTitle(file.name.replace(/\.docx$/i, '') || DEFAULT_TITLE)
-      setSaveState('saved')
+      const result = await importDocx(file)
+      editor.commands.setContent(result.html)
+      setTitle(file.name.replace(/\\.docx$/i, '') || DEFAULT_TITLE)
+      setSaveState('saving')
+      saveNow()
+      if (result.warnings.length) window.alert(result.warnings.join('\\n\\n'))
     } catch (error) {
-      console.error(error)
-      alert('Could not import this Word document. Try a standard .docx file.')
+      console.error('DOCX import failed:', error)
+      window.alert(error instanceof Error ? `Could not import this Word document: ${error.message}` : 'Could not import this Word document.')
+    } finally {
+      if (importRef.current) importRef.current.value = ''
     }
-    if (importRef.current) importRef.current.value = ''
   }
 
   const handleImage = (file?: File) => {
@@ -726,9 +714,8 @@ export default function Writer({ onBack }: { onBack: () => void }) {
           <span className={`save-indicator ${saveState}`}>{saveState === 'saved' ? <Check size={12} /> : <Save size={12} />}{saveState === 'saved' ? 'Saved locally' : saveState === 'saving' ? 'Saving…' : 'Not saved'}</span>
         </div>
         <div className="writer-top-actions">
-          <button className="writer-quiet-button" title="Comments are planned for a future collaboration release" onClick={() => alert("Comments will arrive with cloud collaboration. This version saves locally in your browser.")}><MessageSquare size={15} /><span>Comments</span></button>
-          <button className="writer-quiet-button" title="Sharing requires an account and cloud storage" onClick={() => alert("Online sharing is not connected yet. Your document is currently stored only in this browser.")}><Share2 size={15} /><span>Share</span></button>
-          <button className="writer-quiet-button" onClick={() => window.print()}><Printer size={15} /><span>Print</span></button>
+          <span className="writer-local-status" title="Documents are saved in this browser only">Local only</span>
+          <button className="writer-quiet-button" onClick={() => window.print()} title="Print document"><Printer size={15} /><span>Print</span></button>
           <Button className="writer-export-button apple-export-button" label="Export DOCX" variant="primary" size="md" icon={<Download size={15} />} onClick={() => exportDocx(editor.getJSON(), title).catch(error => { console.error(error); alert('DOCX export failed.') })} />
         </div>
       </header>
@@ -825,7 +812,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
             { label: showNavigation ? 'Hide navigation pane' : 'Show navigation pane', icon: Search, action: () => setShowNavigation(value => !value) },
             { label: 'Page layout settings', icon: FileText, action: () => { setShowNavigation(true); setNavigationTab('pages') } },
           ] },
-        ].map(menu => <div className="writer-menu-wrap" key={menu.name}>
+        ].filter(menu => menu.name !== 'Extensions').sort((a, b) => ['File', 'Edit', 'View', 'Insert', 'Format', 'Tools', 'Help'].indexOf(a.name) - ['File', 'Edit', 'View', 'Insert', 'Format', 'Tools', 'Help'].indexOf(b.name)).map(menu => <div className="writer-menu-wrap" key={menu.name}>
           <button onClick={() => setOpenMenu(openMenu === menu.name ? null : menu.name)} className={openMenu === menu.name ? 'writer-menu-item active' : 'writer-menu-item'}>{menu.name}{menu.name !== 'Edit' && <ChevronDown size={12} />}</button>
           {openMenu === menu.name && <div className="writer-dropdown">
             {menu.items.map(item => <button key={item.label} onClick={() => { item.action(); setOpenMenu(null) }}><item.icon size={14} />{item.label}</button>)}
@@ -835,14 +822,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
         <span className="writer-mode-label">{zoom}%</span>
       </div>
 
-      {selectionToolbar && <div className="writer-selection-toolbar" style={{ top: selectionToolbar.top, left: selectionToolbar.left }} onMouseDown={event => event.preventDefault()} role="toolbar" aria-label="Selection formatting">
-        <button title="Bold" onClick={() => editor.chain().focus().toggleBold().run()}><Bold size={14}/></button>
-        <button title="Italic" onClick={() => editor.chain().focus().toggleItalic().run()}><Italic size={14}/></button>
-        <button title="Underline" onClick={() => editor.chain().focus().toggleUnderline().run()}><Underline size={14}/></button>
-        <button title="Highlight" onClick={() => editor.chain().focus().toggleHighlight().run()}><Highlighter size={14}/></button>
-        <span/>
-        <button title={formatPainter ? 'Apply copied formatting to selection' : 'Copy text formatting'} className={formatPainter ? 'is-active' : ''} onClick={formatPainter ? applyTextFormat : copyTextFormat}><Clipboard size={14}/></button>
-      </div>}
+
 
       <div className="writer-toolbar writer-toolbar-compact" role="toolbar" aria-label="Quick formatting">
         <ToolButton label="Undo" disabled={!editor.can().undo()} onClick={() => editor.chain().focus().undo().run()}><Undo2 size={16} /></ToolButton>
@@ -866,9 +846,8 @@ export default function Writer({ onBack }: { onBack: () => void }) {
           <option value="left">Align left</option><option value="center">Center</option><option value="right">Right</option><option value="justify">Justify</option>
         </select>
         <div className="toolbar-fill" />
-        <button className="writer-toolbar-action" onClick={() => { setShowNavigation(true); setNavigationTab('find') }} title="Find and replace"><Search size={16}/> Find</button>
-        <button className="writer-toolbar-action" onClick={() => setOpenMenu(openMenu === 'Insert' ? null : 'Insert')} title="Insert content"><Plus size={16}/> Insert</button>
-        <button className="writer-toolbar-action" onClick={() => setOpenMenu(openMenu === 'Format' ? null : 'Format')} title="More formatting">Format <ChevronDown size={13}/></button>
+        <button className="writer-toolbar-action" onClick={() => { setShowNavigation(true); setNavigationTab('find') }} title="Find and replace"><Search size={15}/> Find</button>
+        <button className="writer-toolbar-action" onClick={() => { setNavigationTab('outline'); setShowNavigation(value => !value) }} title="Toggle document outline"><FileText size={15}/> Outline</button>
       </div>
 
       <main className="writer-workspace">
@@ -876,7 +855,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
           <div className="writer-nav-head"><strong>Navigation</strong><button onClick={() => setShowNavigation(false)} aria-label="Close navigation">×</button></div>
           <div className="writer-nav-tabs">
             <button className={navigationTab === 'outline' ? 'active' : ''} onClick={() => setNavigationTab('outline')}>Outline</button>
-            <button className={navigationTab === 'bookmarks' ? 'active' : ''} onClick={() => setNavigationTab('bookmarks')}>Marks</button>
+            <button className={navigationTab === 'bookmarks' ? 'active' : ''} onClick={() => setNavigationTab('bookmarks')}>Bookmarks</button>
             <button className={navigationTab === 'pages' ? 'active' : ''} onClick={() => setNavigationTab('pages')}>Page setup</button>
             <button className={navigationTab === 'find' ? 'active' : ''} onClick={() => setNavigationTab('find')}>Find</button>
           </div>
