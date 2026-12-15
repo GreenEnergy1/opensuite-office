@@ -66,8 +66,13 @@ export async function importDocx(file: File): Promise<DocxImportResult> {
       return fragment
     }
 
-    const element = document.createElement(node.tagName.toLowerCase())
     const computed = window.getComputedStyle(node)
+    let outputTag = node.tagName.toLowerCase()
+    if (node.tagName === 'P') {
+      const heading = node.className.toLowerCase().match(/heading[_-]?([1-6])/)
+      if (heading) outputTag = 'h' + heading[1]
+    }
+    const element = document.createElement(outputTag)
     const computedProperties = new Set(safeStyles)
     if (!['TABLE', 'TD', 'TH'].includes(node.tagName)) {
       computedProperties.delete('width')
@@ -80,6 +85,14 @@ export async function importDocx(file: File): Promise<DocxImportResult> {
       }
     }
 
+    if (node.tagName === 'UL' || node.tagName === 'OL') {
+      const listStyle = computed.getPropertyValue('list-style-type')
+      if (listStyle && listStyle !== 'disc' && listStyle !== 'decimal') element.setAttribute('data-list-style', listStyle)
+    }
+    if (node.tagName === 'P' || /^H[1-6]$/.test(node.tagName)) {
+      const spacing = computed.getPropertyValue('margin-bottom')
+      if (spacing && spacing !== '0px') element.setAttribute('data-paragraph-spacing', spacing)
+    }
     for (const attribute of Array.from(node.attributes)) {
       const name = attribute.name.toLowerCase()
       if (name === 'style') {
