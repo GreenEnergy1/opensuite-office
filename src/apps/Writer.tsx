@@ -316,7 +316,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
   const [wordCount, setWordCount] = useState(0)
   const [pageCount, setPageCount] = useState(1)
   const [pageSettings, setPageSettings] = useState<PageSettings>(readPageSettings)
-  const [showNavigation, setShowNavigation] = useState(true)
+  const [showNavigation, setShowNavigation] = useState(false)
   const [navigationTab, setNavigationTab] = useState<'outline' | 'bookmarks' | 'pages' | 'find'>('outline')
   const [findQuery, setFindQuery] = useState('')
   const [replaceQuery, setReplaceQuery] = useState('')
@@ -826,7 +826,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
             { label: showNavigation ? 'Hide navigation pane' : 'Show navigation pane', icon: Search, action: () => setShowNavigation(value => !value) },
             { label: 'Page layout settings', icon: FileText, action: () => { setShowNavigation(true); setNavigationTab('pages') } },
           ] },
-        ].map(menu => <div className="writer-menu-wrap" key={menu.name}>
+        ].filter(menu => menu.name !== 'Extensions').sort((a, b) => ['File', 'Edit', 'View', 'Insert', 'Format', 'Tools', 'Help'].indexOf(a.name) - ['File', 'Edit', 'View', 'Insert', 'Format', 'Tools', 'Help'].indexOf(b.name)).map(menu => <div className="writer-menu-wrap" key={menu.name}>
           <button onClick={() => setOpenMenu(openMenu === menu.name ? null : menu.name)} className={openMenu === menu.name ? 'writer-menu-item active' : 'writer-menu-item'}>{menu.name}{menu.name !== 'Edit' && <ChevronDown size={12} />}</button>
           {openMenu === menu.name && <div className="writer-dropdown">
             {menu.items.map(item => <button key={item.label} onClick={() => { item.action(); setOpenMenu(null) }}><item.icon size={14} />{item.label}</button>)}
@@ -836,14 +836,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
         <span className="writer-mode-label">{zoom}%</span>
       </div>
 
-      {selectionToolbar && <div className="writer-selection-toolbar" style={{ top: selectionToolbar.top, left: selectionToolbar.left }} onMouseDown={event => event.preventDefault()} role="toolbar" aria-label="Selection formatting">
-        <button title="Bold" onClick={() => editor.chain().focus().toggleBold().run()}><Bold size={14}/></button>
-        <button title="Italic" onClick={() => editor.chain().focus().toggleItalic().run()}><Italic size={14}/></button>
-        <button title="Underline" onClick={() => editor.chain().focus().toggleUnderline().run()}><Underline size={14}/></button>
-        <button title="Highlight" onClick={() => editor.chain().focus().toggleHighlight().run()}><Highlighter size={14}/></button>
-        <span/>
-        <button title={formatPainter ? 'Apply copied formatting to selection' : 'Copy text formatting'} className={formatPainter ? 'is-active' : ''} onClick={formatPainter ? applyTextFormat : copyTextFormat}><Clipboard size={14}/></button>
-      </div>}
+
 
       <div className="writer-toolbar writer-toolbar-compact" role="toolbar" aria-label="Quick formatting">
         <ToolButton label="Undo" disabled={!editor.can().undo()} onClick={() => editor.chain().focus().undo().run()}><Undo2 size={16} /></ToolButton>
@@ -867,9 +860,8 @@ export default function Writer({ onBack }: { onBack: () => void }) {
           <option value="left">Align left</option><option value="center">Center</option><option value="right">Right</option><option value="justify">Justify</option>
         </select>
         <div className="toolbar-fill" />
-        <button className="writer-toolbar-action" onClick={() => { setShowNavigation(true); setNavigationTab('find') }} title="Find and replace"><Search size={16}/> Find</button>
-        <button className="writer-toolbar-action" onClick={() => setOpenMenu(openMenu === 'Insert' ? null : 'Insert')} title="Insert content"><Plus size={16}/> Insert</button>
-        <button className="writer-toolbar-action" onClick={() => setOpenMenu(openMenu === 'Format' ? null : 'Format')} title="More formatting">Format <ChevronDown size={13}/></button>
+        <button className="writer-toolbar-action" onClick={() => { setShowNavigation(true); setNavigationTab('find') }} title="Find and replace"><Search size={15}/> Find</button>
+        <button className="writer-toolbar-action" onClick={() => { setNavigationTab('outline'); setShowNavigation(value => !value) }} title="Toggle document outline"><PanelLeft size={15}/> Outline</button>
       </div>
 
       <main className="writer-workspace">
