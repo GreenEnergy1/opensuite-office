@@ -4,7 +4,9 @@ import {
   HelpCircle, LayoutGrid, Plus, Presentation, Search, Settings2, Sparkles,
   Star, UploadCloud
 } from 'lucide-react'
-import Writer from './Writer'
+import Writer from './apps/Writer'
+import Sheets from './apps/Sheets'
+import Slides from './apps/Slides'
 import { Button } from '@astryxdesign/core/Button'
 
 type AppKind = 'writer' | 'sheets' | 'slides'
@@ -21,15 +23,12 @@ function App() {
   const [search, setSearch] = useState('')
 
   const launch = (kind: AppKind) => {
-    if (kind === 'writer') {
-      setActive('writer')
-      return
-    }
     setActive(kind)
-    setNotice(`${apps.find(app => app.id === kind)?.name} is next on the build list.`)
   }
 
   if (active === 'writer') return <Writer onBack={() => setActive('home')} />
+  if (active === 'sheets') return <Sheets onBack={() => setActive('home')} />
+  if (active === 'slides') return <Slides onBack={() => setActive('home')} />
 
   return (
     <div className="app-shell">
