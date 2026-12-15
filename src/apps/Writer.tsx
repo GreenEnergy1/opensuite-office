@@ -861,7 +861,7 @@ export default function Writer({ onBack }: { onBack: () => void }) {
         </select>
         <div className="toolbar-fill" />
         <button className="writer-toolbar-action" onClick={() => { setShowNavigation(true); setNavigationTab('find') }} title="Find and replace"><Search size={15}/> Find</button>
-        <button className="writer-toolbar-action" onClick={() => { setNavigationTab('outline'); setShowNavigation(value => !value) }} title="Toggle document outline"><PanelLeft size={15}/> Outline</button>
+        <button className="writer-toolbar-action" onClick={() => { setNavigationTab('outline'); setShowNavigation(value => !value) }} title="Toggle document outline"><FileText size={15}/> Outline</button>
       </div>
 
       <main className="writer-workspace">
